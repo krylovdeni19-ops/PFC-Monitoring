@@ -750,3 +750,13 @@ dialog { overscroll-behavior: contain; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.shared-scan {
+  margin: 0.8rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #a9c7ea;
+  border-radius: 0.75rem;
+  background: #eef5fd;
+  color: #193b62;
+}
+.shared-scan p { margin: 0.3rem 0 0; }
+.shared-scan progress { width: 100%; margin-top: 0.5rem; }

@@ -412,6 +412,41 @@ window.addEventListener('pfc:scan-progress', ({detail: job}) => {
 setInterval(pollWarehouse, 1500);
 pollWarehouse();
 
+function pollSharedScan() {
+  if (!address.value || document.hidden || document.documentElement.dataset.pfcSharedScan !== 'ready') return;
+  sendWarehouse('pfc:connect', {url: address.value.trim(), background: true, statusOnly: true});
+}
+
+let lastSharedScan = null;
+window.addEventListener('pfc:shared-scan', ({detail}) => {
+  if (!detail.error) lastSharedScan = detail.scanStatus;
+  const job = lastSharedScan;
+  const panel = $('shared-scan');
+  const title = $('shared-scan-title');
+  const summary = $('shared-scan-detail');
+  const bar = $('shared-scan-progress');
+  panel.hidden = false;
+  bar.hidden = true;
+  if (!job) {
+    title.textContent = detail.error ? 'Статус обхода недоступен' : 'Общий статус обхода МХ';
+    summary.textContent = detail.error || 'Складской ноутбук ещё не передал статус.';
+    return;
+  }
+  const working = job.phase === 'scan' || job.phase === 'save';
+  const stale = working && Date.now() - job.updated > 180000;
+  title.textContent = stale ? 'Обход давно не передавал статус' : {
+    scan: 'Идёт проверка МХ', save: 'Идёт запись результатов', done: 'Обход завершён', error: 'Обход остановился'
+  }[job.phase];
+  const checkedAt = new Date(job.updated).toLocaleString('ru-RU', {timeZone: 'Europe/Moscow'});
+  summary.textContent = `Проверено ${job.checked} из ${job.total} МХ · Проблемных: ${job.failed} · ${checkedAt} МСК` +
+    (detail.error ? ' · Связь с Google недоступна, показан последний статус' : '');
+  bar.hidden = !working || stale;
+  bar.max = job.total;
+  bar.value = job.checked;
+});
+setInterval(pollSharedScan, 45000);
+window.addEventListener('load', pollSharedScan, {once: true});
+
 function autoLoad() {
   if (!address.value || document.documentElement.dataset.pfcWarehouse !== 'ready') return;
   status.textContent = 'Загружаем последний сохранённый отчёт…';
