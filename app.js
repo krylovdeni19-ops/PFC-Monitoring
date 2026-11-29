@@ -312,7 +312,6 @@ scanZone.value = ['warehouse', 'racks', 'pallets', 'custom'].includes(savedScanZ
   ? savedScanZone : scanAddresses.value.trim() ? 'custom' : 'warehouse';
 function updateScanZone() {
   scanAddresses.disabled = scanZone.value !== 'custom';
-  $('scan-parallel').disabled = !['custom', 'warehouse'].includes(scanZone.value);
   localStorage.setItem('pfc-scan-zone', scanZone.value);
 }
 scanZone.addEventListener('change', updateScanZone);
@@ -354,7 +353,7 @@ function startWarehouse(retry) {
     return;
   }
   $('progress').textContent = 'Запускаем обход…';
-  sendWarehouse('pfc:scan', {reader: address.value, writer: writer.value, addresses: scanAddresses.value, zone, catalog, retry, parallel: ['custom', 'warehouse'].includes(zone) && $('scan-parallel').checked});
+  sendWarehouse('pfc:scan', {reader: address.value, writer: writer.value, addresses: scanAddresses.value, zone, catalog, retry});
 }
 $('scan').onclick = () => startWarehouse(false);
 $('retry-scan').onclick = () => startWarehouse(true);
@@ -2002,7 +2001,7 @@ scheduleSave.onclick = () => {
   }
   scheduleSave.disabled = true;
   sendWarehouse('pfc:schedule', {enabled: scheduleEnabled.checked, reader: address.value.trim(),
-    writer: writer.value.trim(), parallel: $('scan-parallel').checked});
+    writer: writer.value.trim()});
 };
 window.addEventListener('pfc:schedule-result', ({detail}) => {
   scheduleSave.disabled = false;

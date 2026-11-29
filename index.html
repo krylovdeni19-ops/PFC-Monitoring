@@ -9,7 +9,7 @@
   <title>PFC Analitik</title>
   <link rel="stylesheet" href="style.css?v=1.1.0">
   <script src="stock-xlsx.js?v=1.0.6" defer></script>
-  <script src="app.js?v=1.1.1" defer></script>
+  <script src="app.js?v=1.1.2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">К содержимому</a>
@@ -308,8 +308,8 @@
           <select id="scan-zone"><option value="warehouse">Все активные МХ</option><option value="racks">Активные стеллажные МХ</option><option value="pallets">Активные паллетные МХ</option><option value="custom">Указать МХ</option></select>
           <label for="scan-addresses">Список МХ для выборочного обхода</label>
           <textarea id="scan-addresses" rows="3" placeholder="02.01.01"></textarea>
-          <label class="scan-parallel"><input type="checkbox" id="scan-parallel"> Обход на двух вкладках WB</label>
-          <label class="scan-parallel"><input type="checkbox" id="schedule-enabled"> Автообход всех активных МХ в 07:00 и 22:00 МСК</label>
+          <p>Если выбрано несколько МХ, обход идёт параллельно на двух вкладках WB.</p>
+          <label class="scan-parallel"><input type="checkbox" id="schedule-enabled"> Автообход всех активных МХ в 07:00, 11:00, 15:00, 19:00 и 23:00 МСК</label>
           <button class="secondary" type="button" id="schedule-save">Сохранить расписание</button>
           <p id="schedule-status" role="status"></p>
         </details>
