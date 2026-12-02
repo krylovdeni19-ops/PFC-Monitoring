@@ -7,15 +7,15 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./pfc-192.png">
   <title>PFC Analitik</title>
-  <link rel="stylesheet" href="style.css?v=1.1.3">
+  <link rel="stylesheet" href="style.css?v=1.2.0">
   <script src="stock-xlsx.js?v=1.0.6" defer></script>
-  <script src="app.js?v=1.1.3" defer></script>
+  <script src="app.js?v=1.2.0" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">К содержимому</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.1.3</small></a>
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.0</small></a>
       <nav class="view-nav" aria-label="Разделы склада">
         <a href="#stock-view" aria-current="page">Остатки</a>
         <a href="#dashboard">Дашборд</a>
@@ -67,6 +67,7 @@
       <p id="progress" role="status"></p>
       <progress id="run-progress" aria-label="Прогресс проверки МХ" hidden></progress>
       <p id="scan-error" role="alert" hidden></p>
+      <p id="shared-scan-write-error" role="status"></p>
       <details id="issues" hidden><summary>Проблемные МХ</summary><ul></ul></details>
       <details id="seller-start-options">
         <summary>Начать проверку поставщиков с артикула</summary>

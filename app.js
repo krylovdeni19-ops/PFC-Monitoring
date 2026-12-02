@@ -24,7 +24,7 @@ $('read-settings').open = !address.value;
 $('connect').onsubmit = event => {
   event.preventDefault();
   if (document.documentElement.dataset.pfcExtension !== 'ready') {
-    showReadStatus('Включите расширение ПФЦ и обновите страницу. На телефоне используйте форму «Данные склада».');
+    showReadStatus('Включите расширение ПФЦ и обновите страницу. Для просмотра откройте «Остатки → Данные склада».');
     return;
   }
   let url;
@@ -360,7 +360,7 @@ $('retry-scan').onclick = () => startWarehouse(true);
 $('retry-save').onclick = () => sendWarehouse('pfc:scan-save', {reader: address.value.trim(), writer: writer.value.trim()});
 
 function pollWarehouse() {
-  if (document.documentElement.dataset.pfcWarehouse === 'ready') sendWarehouse('pfc:scan-state');
+  if (!document.hidden && document.documentElement.dataset.pfcWarehouse === 'ready') sendWarehouse('pfc:scan-state');
 }
 window.addEventListener('pfc:scan-error', event => showScanError(event.detail));
 function warehouseEta(job) {
@@ -379,8 +379,10 @@ function warehouseEta(job) {
   return ' · Осталось ≈ ' + duration + (writeMs ? '' : ' до окончания проверки WB');
 }
 
+let localScanId;
 window.addEventListener('pfc:scan-progress', ({detail: job}) => {
   if (!job) return;
+  localScanId = job.statusId;
   const active = ['scan', 'save'].includes(job.phase);
   $('scan').disabled = active;
   const indicator = $('run-progress');
@@ -401,6 +403,7 @@ window.addEventListener('pfc:scan-progress', ({detail: job}) => {
   const timing = Number.isFinite(job.wbMs) && Number.isFinite(job.googleMs)
     ? ' · WB: ' + seconds(job.wbMs) + ' · Google: ' + seconds(job.googleMs) : '';
   $('progress').textContent = label[job.phase] + '. ' + tally + warehouseEta(job) + timing + (job.error ? '. ' + job.error : '');
+  $('shared-scan-write-error').textContent = job.sharedStatusError ? 'Общий статус не записан. ' + job.sharedStatusError : '';
   const issues = $('issues');
   issues.hidden = !job.failed.length;
   issues.querySelector('ul').replaceChildren(...job.failed.map(item => {
@@ -419,7 +422,12 @@ function pollSharedScan() {
 
 let lastSharedScan = null;
 window.addEventListener('pfc:shared-scan', ({detail}) => {
+  const previous = lastSharedScan;
   if (!detail.error) lastSharedScan = detail.scanStatus;
+  if (!detail.error && previous && lastSharedScan?.phase === 'done' &&
+      (previous.id !== lastSharedScan.id || previous.phase !== 'done') && lastSharedScan.id !== localScanId) {
+    autoLoad();
+  }
   const job = lastSharedScan;
   const panel = $('shared-scan');
   const title = $('shared-scan-title');
@@ -446,6 +454,7 @@ window.addEventListener('pfc:shared-scan', ({detail}) => {
 });
 setInterval(pollSharedScan, 45000);
 window.addEventListener('load', pollSharedScan, {once: true});
+document.addEventListener('visibilitychange', () => { pollWarehouse(); pollSharedScan(); });
 
 function autoLoad() {
   if (!address.value || document.documentElement.dataset.pfcWarehouse !== 'ready') return;
@@ -580,6 +589,7 @@ $('changes-export').onclick = () => {
 
 let automaticReport;
 let scanHistory = [];
+let trendSummary;
 const historyMode = $('history-mode');
 const historyFrom = $('history-from');
 const historyTo = $('history-to');
@@ -643,6 +653,7 @@ window.addEventListener('pfc:changes', ({detail: report}) => {
   renderStoreSummary();
   if (storeDetails.open) renderStoreDetails();
   scanHistory = report?.snapshots ?? [];
+  trendSummary = report?.dailyTrend;
   $('history-form').hidden = scanHistory.length < 2;
   if (scanHistory.length < 2) historyMode.value = 'auto';
   for (const [select, fallback] of [[historyFrom, 1], [historyTo, 0]]) {
@@ -805,7 +816,9 @@ function drawTrend(chart, days, values, format, lastDay, period) {
   drawDashboardScale(plot, low, high, format);
   let previous;
   const prior = [...days].filter(([day]) => day < firstDay).at(-1);
-  let lastValue = prior ? stockSnapshotTotals(prior[1].cells)[$('trend-metric').value] : undefined;
+  const metric = $('trend-metric').value;
+  let lastLayout = prior?.[1].layout;
+  let lastValue = prior ? prior[1][metric] ?? stockSnapshotTotals(prior[1].cells)[metric] : undefined;
   let label;
   for (let day = firstDay; day <= lastDay; day++) {
     const value = values.get(day);
@@ -814,7 +827,7 @@ function drawTrend(chart, days, values, format, lastDay, period) {
       x: 14 + 83 * (day - firstDay) / (period - 1),
       y: scan ? 10 + 80 * (high - value) / (high - low) : 94
     };
-    if (previous && scan) {
+    if (previous && scan && lastLayout === scan.layout) {
       const line = document.createElement('span');
       line.className = 'trend-segment';
       line.style.clipPath = 'polygon(' + previous.x + '% ' + (previous.y - 0.5) + '%, ' +
@@ -823,7 +836,7 @@ function drawTrend(chart, days, values, format, lastDay, period) {
         previous.x + '% ' + (previous.y + 0.5) + '%)';
       plot.append(line);
     }
-    const delta = lastValue === undefined || !scan ? '' :
+    const delta = lastValue === undefined || !scan || lastLayout !== scan.layout ? '' :
       ' · К предыдущему обходу: ' + new Intl.NumberFormat('ru-RU', {signDisplay: 'exceptZero'}).format(value - lastValue);
     const detail = scan ? scan.stamp + ' МСК · ' + format.format(value) + delta : date(day) + ' · Нет полного обхода';
     const dot = dashboardButton('', () => { $('trend-point-value').textContent = detail; });
@@ -837,6 +850,7 @@ function drawTrend(chart, days, values, format, lastDay, period) {
     previous = scan ? point : undefined;
     if (scan) {
       lastValue = value;
+      lastLayout = scan.layout;
       label = detail;
     }
   }
@@ -854,11 +868,11 @@ function drawTrend(chart, days, values, format, lastDay, period) {
 function renderTrend() {
   const metric = $('trend-metric').value;
   const format = new Intl.NumberFormat('ru-RU');
-  const days = dailyTrendScans(fullTrendScans(scanHistory, locationCatalog));
+  const days = trendSummary ? new Map(trendSummary.map(scan => [scan.day, scan])) : dailyTrendScans(fullTrendScans(scanHistory, locationCatalog));
   const period = Number($('trend-period').value);
   const lastDay = Math.max(...scanHistory.map(scanDay).filter(Number.isFinite));
   const values = new Map([...days].filter(([day]) => day > lastDay - period && day <= lastDay)
-    .map(([day, scan]) => [day, stockSnapshotTotals(scan.cells)[metric]]));
+    .map(([day, scan]) => [day, scan[metric] ?? stockSnapshotTotals(scan.cells)[metric]]));
   $('trend-status').textContent = scanHistory.length
     ? 'Последний полный обход каждого дня · время МСК'
     : 'Загрузите историю обходов.';
@@ -867,8 +881,10 @@ function renderTrend() {
   if (!chart.hidden) drawTrend(chart, days, values, format, lastDay, period);
   if (days.size >= 2 && !$('trend-from').dataset.manual) {
     const [before, after] = [...days.values()].slice(-2);
-    $('trend-from').value = before.id;
-    $('trend-to').value = after.id;
+    if (scanHistory.some(scan => scan.id === before.id) && scanHistory.some(scan => scan.id === after.id)) {
+      $('trend-from').value = before.id;
+      $('trend-to').value = after.id;
+    }
   }
   const pair = trendPair();
   $('trend-open').disabled = !pair;
@@ -1358,6 +1374,19 @@ const transactionsStatus = $('transactions-status');
 let transactionsTimeout;
 let transactionsRequest = 0;
 let shipmentHistory;
+function showSavedShipments(history) {
+  const today = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Moscow'
+  }).formatToParts(new Date()).filter(part => ['day', 'month', 'year'].includes(part.type))
+    .map(part => Number(part.value)).join('.');
+  shipmentHistory = {today, history, saved: true};
+  renderShipmentChart(shipmentHistory);
+  const prepared = history[today]?.prepared;
+  $('transactions-prepared').textContent = Number.isFinite(prepared) ? prepared.toLocaleString('ru-RU') + ' шт.' : '—';
+  transactionsStatus.textContent = 'Данные из Google Таблицы';
+}
+window.addEventListener('pfc:shipment-error', ({detail}) => { transactionsStatus.textContent = 'Отгрузки недоступны. ' + detail; });
+window.addEventListener('pfc:shipment-history', ({detail}) => showSavedShipments(detail));
 function refreshTransactions() {
   if (transactionsButton.disabled) return;
   if (document.documentElement.dataset.pfcTransactions !== 'ready') {
@@ -1386,6 +1415,10 @@ window.addEventListener('pfc:transactions-result', ({detail}) => {
     return;
   }
   const {totals, history, saved, wbError, sheetError} = detail.data;
+  if (!saved && !history && shipmentHistory?.saved) {
+    transactionsStatus.textContent = [wbError, sheetError, 'Показаны сохранённые данные.'].filter(Boolean).join(' · ');
+    return;
+  }
   const now = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Moscow'
   }).formatToParts(new Date());
@@ -1402,8 +1435,8 @@ window.addEventListener('pfc:transactions-result', ({detail}) => {
 });
 
 const transactionsRoot = document.documentElement;
-if (window.matchMedia('(max-width: 720px)').matches) {
-  // Mobile metrics are supplied by the authenticated reader.
+if (!writer.value.trim() || window.matchMedia('(max-width: 720px)').matches) {
+  transactionsStatus.textContent = 'История отгрузок загрузится из Google Таблицы.';
 } else if (transactionsRoot.dataset.pfcTransactions === 'ready') {
   refreshTransactions();
 } else {
@@ -1596,9 +1629,10 @@ const mobileStatus = $('mobile-reader-status');
 const mobileForm = $('mobile-reader-form');
 let pendingMobileRead;
 function showMobileAccess() {
-  mobileAccess.hidden = !mobileDevice.matches;
+  mobileAccess.hidden = !mobileDevice.matches && document.documentElement.dataset.pfcExtension === 'ready';
 }
 mobileDevice.addEventListener('change', showMobileAccess);
+window.addEventListener('pfc:ready', showMobileAccess);
 showMobileAccess();
 mobileReaderInput.value = address.value;
 
@@ -1659,15 +1693,11 @@ window.addEventListener('message', event => {
   }
   acceptLocationCatalog(data.locations);
   window.dispatchEvent(new CustomEvent('pfc:changes', {detail: data.changes}));
-  const today = new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Moscow'
-  }).formatToParts(new Date()).filter(part => ['day', 'month', 'year'].includes(part.type))
-    .map(part => Number(part.value)).join('.');
-  shipmentHistory = {today, history: data.history || {}, saved: true};
-  renderShipmentChart(shipmentHistory);
-  const prepared = data.history?.[today]?.prepared;
-  $('transactions-prepared').textContent = Number.isFinite(prepared) ? prepared.toLocaleString('ru-RU') + ' шт.' : '—';
-  transactionsStatus.textContent = '';
+  if (data.shipmentsError) transactionsStatus.textContent = 'Отгрузки недоступны. ' + data.shipmentsError;
+  else showSavedShipments(data.history || {});
+  if ('scanStatus' in data || data.scanStatusError) {
+    window.dispatchEvent(new CustomEvent('pfc:shared-scan', {detail: {scanStatus: data.scanStatus, error: data.scanStatusError}}));
+  }
   mobileStatus.textContent = 'Данные из Google Таблицы загружены.';
   pending.button.textContent = 'Обновить данные';
   mobileAccess.classList.add('mobile-connected');
@@ -2098,6 +2128,7 @@ function renderReplenishment() {
   const store = replenishmentStore.value;
   status.textContent = `Последний полный обход: ${stamp} МСК. Расход оценён по снижению остатков за последние ${period} дней.`;
   if (Number.isInteger(scanCount)) status.textContent += ` Полных обходов по разным дням: ${scanCount}.`;
+  if (replenishment.currentCoverage === false) status.textContent += ' Для рекомендации нужен полный обход обновлённого склада.';
   if (scanCount === 1) status.textContent += ' Для расчёта расхода нужен ещё один полный обход в другой день.';
   const report = items.filter(item => item.store === store).map(item => {
     const daily = item.used ? item.units / item.used : null;
