@@ -469,15 +469,20 @@ window.addEventListener('pfc:shared-scan', ({detail}) => {
     autoLoad();
   }
   const job = lastSharedScan;
+  const ping = job?.serverPing;
+  const seen = ping ? new Date(ping).toLocaleTimeString('ru-RU', {timeZone:'Europe/Moscow'}) + ' МСК' : '';
+  $('server-presence').textContent = 'Связь с сервером: ' + (detail.error ? 'ошибка чтения' :
+    !ping ? 'сигнал ещё не получен' : Date.now() - ping <= 300000 ? 'на связи' : 'давно нет сигнала') +
+    (seen ? ' · последний сигнал ' + seen : '');
   const panel = $('shared-scan');
   const title = $('shared-scan-title');
   const summary = $('shared-scan-detail');
   const bar = $('shared-scan-progress');
   panel.hidden = false;
   bar.hidden = true;
-  if (!job) {
+  if (!job?.phase) {
     title.textContent = detail.error ? 'Статус обхода недоступен' : 'Общий статус обхода МХ';
-    summary.textContent = detail.error || 'Складской ноутбук ещё не передал статус.';
+    summary.textContent = detail.error || 'Данных об обходе пока нет.';
     return;
   }
   const working = job.phase === 'scan' || job.phase === 'save';
@@ -486,7 +491,8 @@ window.addEventListener('pfc:shared-scan', ({detail}) => {
     scan: 'Идёт проверка МХ', save: 'Идёт запись результатов', done: 'Обход завершён', error: 'Обход остановился'
   }[job.phase];
   const checkedAt = new Date(job.updated).toLocaleString('ru-RU', {timeZone: 'Europe/Moscow'});
-  summary.textContent = `Проверено ${job.checked} из ${job.total} МХ · Проблемных: ${job.failed} · ${checkedAt} МСК` +
+  const source = {server: 'Сервер', computer: 'Другой компьютер'}[job.source] || 'Устройство неизвестно';
+  summary.textContent = `Устройство: ${source} · Проверено ${job.checked} из ${job.total} МХ · Проблемных: ${job.failed} · ${checkedAt} МСК` +
     (detail.error ? ' · Связь с Google недоступна, показан последний статус' : '');
   bar.hidden = !working || stale;
   bar.max = job.total;
