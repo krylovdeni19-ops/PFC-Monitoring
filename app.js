@@ -1305,6 +1305,12 @@ window.addEventListener('pfc:seller-result', event => {
   const {requestId, seller, saved, saveError, error} = event.detail;
   if (requestId !== sellerRequestId || !$('seller-details').open) return;
   $('seller-status').textContent = error || (saved ? 'Записано в лист «Продавцы WB».' : 'Продавец найден. Ошибка записи: ' + (saveError || 'обновите расширение.'));
+  if (saved && seller?.dimensions?.length === 3) {
+    const [length, width, height] = seller.dimensions;
+    $('seller-status').textContent = 'Габариты WB сохранены. Д × Ш × В: ' +
+      [length, width, height].map(value => value.toLocaleString('ru-RU')).join(' × ') +
+      ' см · ' + (length * width * height / 1000).toLocaleString('ru-RU', {maximumFractionDigits: 6}) + ' л.';
+  }
   if (!seller || !/^[1-9]\d*$/.test(seller.id)) return;
   const store = $('seller-store');
   store.href = 'https://www.wildberries.ru/seller/' + seller.id;
