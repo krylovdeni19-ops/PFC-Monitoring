@@ -6,7 +6,8 @@ let rows = [];
 let stockPage = 0;
 const stockPageSize = 60;
 
-function showReadStatus(message) {
+function showReadStatus(message, state = 'error') {
+  for (const element of [status, $('read-status')]) element.dataset.state = state;
   status.textContent = message;
   $('read-status').textContent = message;
 }
@@ -24,7 +25,7 @@ $('read-settings').open = !address.value;
 $('connect').onsubmit = event => {
   event.preventDefault();
   if (document.documentElement.dataset.pfcExtension !== 'ready') {
-    showReadStatus('Включите расширение ПФЦ и обновите страницу. Для просмотра откройте «Остатки → Данные склада».');
+    showReadStatus('Включите расширение ПФЦ и обновите страницу. Для просмотра откройте «Остатки → Данные склада».', 'warning');
     return;
   }
   let url;
@@ -33,7 +34,7 @@ $('connect').onsubmit = event => {
   address.value = url;
   mobileReaderInput.value = url;
   localStorage.setItem('pfc-reader-url', url);
-  showReadStatus('Загружаем остатки… Если Google запросит вход, подтвердите его в открывшейся вкладке.');
+  showReadStatus('Загружаем остатки… Если Google запросит вход, подтвердите его в открывшейся вкладке.', 'loading');
   window.dispatchEvent(new CustomEvent('pfc:connect', {detail: url}));
 };
 function storeName(row) {
@@ -272,7 +273,7 @@ function acceptStock(data) {
   renderDashboardStores();
   $('stock').hidden = false;
   $('summary').hidden = false;
-  showReadStatus('Остатки загружены. МХ в отчёте: ' + new Set(rows.map(row => row[0])).size);
+  showReadStatus('Остатки загружены. МХ в отчёте: ' + new Set(rows.map(row => row[0])).size, 'ok');
   renderSummary();
   mapLoaded = true;
   renderWarehouseMap();
@@ -291,7 +292,7 @@ $('import-stock').onsubmit = event => {
     field.value = '';
     event.currentTarget.closest('details').open = false;
   } catch {
-    status.textContent = 'Формат не распознан. Скопируйте данные целиком со страницы Apps Script.';
+    showReadStatus('Формат не распознан. Скопируйте данные целиком со страницы Apps Script.', 'error');
   }
 };
 
@@ -515,7 +516,7 @@ document.addEventListener('visibilitychange', () => { pollWarehouse(); pollShare
 
 function autoLoad() {
   if (!address.value || document.documentElement.dataset.pfcWarehouse !== 'ready') return;
-  status.textContent = 'Загружаем последний сохранённый отчёт…';
+  showReadStatus('Загружаем последний сохранённый отчёт…', 'loading');
   sendWarehouse('pfc:connect', {url: address.value, background: true});
 }
 window.addEventListener('load', autoLoad, {once: true});
@@ -1715,6 +1716,7 @@ mobileForm.addEventListener('submit', event => {
   try {
     url = mobileReaderAddress(mobileReaderInput.value);
   } catch {
+    mobileStatus.dataset.state = 'error';
     mobileStatus.textContent = 'Укажите ссылку /exec из проекта Apps Script чтения.';
     return;
   }
@@ -1722,6 +1724,7 @@ mobileForm.addEventListener('submit', event => {
   url.searchParams.set('mobileBridge', nonce);
   const popup = window.open(url.href, '_blank', 'popup,width=480,height=620');
   if (!popup) {
+    mobileStatus.dataset.state = 'warning';
     mobileStatus.textContent = 'Разрешите открытие окна Google и нажмите кнопку ещё раз.';
     return;
   }
@@ -1729,6 +1732,7 @@ mobileForm.addEventListener('submit', event => {
   button.disabled = true;
   address.value = url.origin + url.pathname;
   try { localStorage.setItem('pfc-reader-url', address.value); } catch {}
+  mobileStatus.dataset.state = 'loading';
   mobileStatus.textContent = 'Войдите в открывшемся окне Google. Данные появятся здесь.';
   const expires = Date.now() + 120000;
   const timeout = setInterval(() => {
@@ -1737,6 +1741,7 @@ mobileForm.addEventListener('submit', event => {
     clearInterval(timeout);
     pendingMobileRead = undefined;
     button.disabled = false;
+    mobileStatus.dataset.state = 'error';
     mobileStatus.textContent = expired
       ? 'Google не передал данные за 2 минуты. Закройте окно входа и повторите загрузку.'
       : 'Окно Google закрыто. Для загрузки нажмите кнопку ещё раз.';
@@ -1755,11 +1760,13 @@ window.addEventListener('message', event => {
   pending.button.disabled = false;
   pending.popup.close();
   if (message.error) {
+    mobileStatus.dataset.state = 'error';
     mobileStatus.textContent = message.error;
     return;
   }
   const data = message.data;
   if (!data || !Array.isArray(data.locations) || !acceptStock(data.rows)) {
+    mobileStatus.dataset.state = 'error';
     mobileStatus.textContent = 'Не удалось загрузить данные склада.';
     return;
   }
@@ -1770,6 +1777,7 @@ window.addEventListener('message', event => {
   if ('scanStatus' in data || data.scanStatusError) {
     window.dispatchEvent(new CustomEvent('pfc:shared-scan', {detail: {scanStatus: data.scanStatus, error: data.scanStatusError}}));
   }
+  mobileStatus.dataset.state = 'ok';
   mobileStatus.textContent = 'Данные из Google Таблицы загружены.';
   pending.button.textContent = 'Обновить данные';
   mobileAccess.classList.add('mobile-connected');
