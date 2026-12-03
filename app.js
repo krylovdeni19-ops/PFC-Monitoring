@@ -460,6 +460,19 @@ function pollSharedScan() {
   sendWarehouse('pfc:connect', {url: address.value.trim(), background: true, statusOnly: true});
 }
 
+let lastServerPing = 0;
+let presenceReadFailed = false;
+function renderServerPresence() {
+  const age = Date.now() - lastServerPing;
+  const state = presenceReadFailed ? 'warning' : !lastServerPing ? 'waiting' : age > 300000 ? 'late' : 'ok';
+  const labels = {waiting: 'ожидаем первый сигнал', warning: 'ошибка чтения', ok: 'на связи', late: 'сигнала нет более 5 минут'};
+  const time = lastServerPing ? new Date(lastServerPing).toLocaleTimeString('ru-RU', {timeZone: 'Europe/Moscow'}) : '';
+  const line = $('server-presence');
+  const message = 'Связь с сервером: ' + labels[state] + (time ? ' · последний сигнал ' + time + ' МСК' : '');
+  if (line.textContent !== message) line.textContent = message;
+  line.dataset.state = state;
+}
+setInterval(renderServerPresence, 15000);
 let lastSharedScan = null;
 window.addEventListener('pfc:shared-scan', ({detail}) => {
   const previous = lastSharedScan;
@@ -469,11 +482,9 @@ window.addEventListener('pfc:shared-scan', ({detail}) => {
     autoLoad();
   }
   const job = lastSharedScan;
-  const ping = job?.serverPing;
-  const seen = ping ? new Date(ping).toLocaleTimeString('ru-RU', {timeZone:'Europe/Moscow'}) + ' МСК' : '';
-  $('server-presence').textContent = 'Связь с сервером: ' + (detail.error ? 'ошибка чтения' :
-    !ping ? 'сигнал ещё не получен' : Date.now() - ping <= 300000 ? 'на связи' : 'давно нет сигнала') +
-    (seen ? ' · последний сигнал ' + seen : '');
+  presenceReadFailed = Boolean(detail.error);
+  if (!presenceReadFailed) lastServerPing = Number(job?.serverPing) || 0;
+  renderServerPresence();
   const panel = $('shared-scan');
   const title = $('shared-scan-title');
   const summary = $('shared-scan-detail');
