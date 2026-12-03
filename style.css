@@ -760,3 +760,27 @@ dialog { overscroll-behavior: contain; }
 }
 .shared-scan p { margin: 0.3rem 0 0; }
 .shared-scan progress { width: 100%; margin-top: 0.5rem; }
+
+.sort-header {
+  font: inherit; color: inherit; text-align: inherit; background: transparent;
+  border: 0; border-radius: 4px; padding: 4px 0; cursor: pointer;
+}
+.sort-header::after { content: " ↕"; }
+th[aria-sort="ascending"] .sort-header::after { content: " ↑"; }
+th[aria-sort="descending"] .sort-header::after { content: " ↓"; }
+.sort-header:focus-visible { outline: 2px solid currentColor; }
+@media (max-width: 720px) {
+  #store-summary-table thead {
+    position: static; display: block; width: auto; height: auto; overflow: visible; clip-path: none;
+  }
+  #store-summary-table thead tr { display: flex; flex-wrap: wrap; }
+  #store-summary-table thead th { width: auto; white-space: normal; }
+  #store-summary-table thead th:first-child { display: none; }
+}
+@container (max-width: 440px) {
+  .demand-table thead {
+    position: static; display: block; width: auto; height: auto; overflow: visible; clip-path: none;
+  }
+  .demand-table thead th:nth-child(-n+2) { display: none; }
+  .demand-table thead th:nth-child(n+3) { width: auto; white-space: normal; }
+}

@@ -94,6 +94,35 @@ function labelMobileCells(row, labels) {
   });
 }
 
+function tableSort(group, initialKey, render) {
+  const state = {key: initialKey, direction: -1};
+  const buttons = [...document.querySelectorAll('[data-sort-group="' + group + '"]')];
+  function updateHeaders() {
+    for (const button of buttons) {
+      const header = button.closest('th');
+      if (button.dataset.sortKey === state.key) {
+        header.setAttribute('aria-sort', state.direction === 1 ? 'ascending' : 'descending');
+      } else {
+        header.removeAttribute('aria-sort');
+      }
+    }
+  }
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const key = button.dataset.sortKey;
+      state.direction = key === state.key ? -state.direction : -1;
+      state.key = key;
+      updateHeaders();
+      render();
+    });
+  }
+  updateHeaders();
+  return state;
+}
+
+const summarySort = tableSort('summary', 'units', renderStoreSummary);
+const demandSort = tableSort('demand', '', renderDemandRanking);
+
 function renderStoreSummary() {
   const groups = summarizeStores(rows);
   const keys = new Set(groups.map(group => group.key));
@@ -105,6 +134,8 @@ function renderStoreSummary() {
       groups.push({key, name, locations: new Set(), articles: new Set(), units: 0});
     }
   }
+  const value = group => summarySort.key === 'units' ? group.units : group[summarySort.key].size;
+  groups.sort((a, b) => summarySort.direction * (value(a) - value(b)) || a.name.localeCompare(b.name, 'ru'));
   const format = new Intl.NumberFormat('ru-RU');
   $('store-summary-status').textContent = groups.length
     ? 'Магазинов: ' + format.format(groups.filter(group => group.key !== unknownStore).length) +
@@ -227,6 +258,15 @@ function acceptStock(data) {
     return false;
   }
   rows = data;
+  stockStores = new Map();
+  for (const row of rows) {
+    const name = storeName(row);
+    if (!name) continue;
+    const barcode = String(row[2]);
+    if (!stockStores.has(barcode)) stockStores.set(barcode, name);
+    else if (stockStores.get(barcode) !== name) stockStores.set(barcode, '');
+  }
+  if (displayedComparison) renderChanges(displayedComparison);
   updateStoreFilter();
   renderStoreSummary();
   renderDashboardStores();
@@ -488,6 +528,14 @@ function formatChange(value) {
 }
 
 let displayedComparison;
+let historicalStores = new Map();
+let stockStores = new Map();
+
+function changeStore(item) {
+  const barcode = String(item.barcode);
+  const stores = historicalStores.has(barcode) ? historicalStores : stockStores;
+  return stores.get(barcode) || unknownStoreLabel;
+}
 
 function selectChanges(products, search, kind) {
   const query = search.trim().toLocaleLowerCase('ru');
@@ -495,7 +543,7 @@ function selectChanges(products, search, kind) {
     if (kind === 'gain' && item.now <= item.was) return false;
     if (kind === 'loss' && item.now >= item.was) return false;
     if (kind === 'move' && !possibleMovement(item)) return false;
-    return [item.barcode, item.name, ...item.cells.map(cell => cell.mx)]
+    return [item.barcode, item.name, changeStore(item), ...item.cells.map(cell => cell.mx)]
       .some(value => String(value).toLocaleLowerCase('ru').includes(query));
   });
 }
@@ -538,7 +586,7 @@ function renderChanges(report) {
   for (const item of filtered) {
     const row = body.insertRow();
     const delta = item.now - item.was;
-    for (const value of [item.barcode, item.name, item.was, item.now, delta > 0 ? '+' + delta : delta]) {
+    for (const value of [item.barcode, item.name, changeStore(item), item.was, item.now, delta > 0 ? '+' + delta : delta]) {
       row.insertCell().textContent = value;
     }
     const list = document.createElement('details');
@@ -551,7 +599,7 @@ function renderChanges(report) {
       list.append(line);
     }
     row.insertCell().append(list);
-    labelMobileCells(row, ['Баркод', '', 'Было', 'Стало', 'Разница']);
+    labelMobileCells(row, ['Баркод', '', 'Магазин', 'Было', 'Стало', 'Разница']);
   }
 }
 
@@ -561,10 +609,10 @@ function changesCsv(report, products) {
     const safe = typeof value === 'string' && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(text) ? "'" + text : text;
     return '"' + safe.replaceAll('"', '""') + '"';
   };
-  const records = [['Ранний замер МСК', 'Поздний замер МСК', 'Баркод', 'Название', 'Было', 'Стало',
+  const records = [['Ранний замер МСК', 'Поздний замер МСК', 'Баркод', 'Название', 'Магазин', 'Было', 'Стало',
     'Разница', 'Изменения по МХ', 'Возможное перемещение']];
   for (const item of products) {
-    records.push([report.from, report.to, item.barcode, item.name, item.was, item.now, item.now - item.was,
+    records.push([report.from, report.to, item.barcode, item.name, changeStore(item), item.was, item.now, item.now - item.was,
       item.cells.map(cell => cell.mx + ': ' + cell.was + ' → ' + cell.now).join(', '),
       possibleMovement(item) ? 'Да' : '']);
   }
@@ -645,6 +693,7 @@ function renderHistory() {
 $('history-form').addEventListener('submit', event => event.preventDefault());
 for (const field of [historyMode, historyFrom, historyTo]) field.addEventListener('change', renderHistory);
 window.addEventListener('pfc:changes', ({detail: report}) => {
+  historicalStores = new Map(report?.barcodeStores ?? []);
   automaticReport = report;
   renderMaxActivity(report?.maxActivity);
   storeDeclines = report?.storeDeclines ?? [];
@@ -2193,7 +2242,7 @@ function rankStoreDemand(intervals) {
       }
     }
   }
-  return [...stores.values()].sort(order).slice(0, 10).map(store => ({
+  return [...stores.values()].sort(order).map(store => ({
     ...store, top: [...store.products.values()].sort(order)[0]
   }));
 }
@@ -2207,7 +2256,12 @@ function renderDemandRanking() {
   $('demand-status').textContent = intervals.length
     ? 'Сопоставлено ' + intervals.length + ' из ' + period + ' суток · среднее за все сопоставленные сутки'
     : 'Нужны полные обходы за соседние дни.';
-  const stores = rankStoreDemand(intervals);
+  const ranked = rankStoreDemand(intervals);
+  if (demandSort.key) {
+    // All products share the same number of compared days, so both columns have the same ordering.
+    ranked.sort((a, b) => demandSort.direction * (a.top.units - b.top.units));
+  }
+  const stores = ranked.slice(0, 10);
   const toggle = $('demand-more');
   const expanded = toggle.getAttribute('aria-expanded') === 'true';
   toggle.hidden = stores.length <= 5;

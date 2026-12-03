@@ -7,15 +7,15 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./pfc-192.png">
   <title>PFC Analitik</title>
-  <link rel="stylesheet" href="style.css?v=1.2.0">
+  <link rel="stylesheet" href="style.css?v=1.2.1">
   <script src="stock-xlsx.js?v=1.0.6" defer></script>
-  <script src="app.js?v=1.2.0" defer></script>
+  <script src="app.js?v=1.2.1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">К содержимому</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.0</small></a>
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.1</small></a>
       <nav class="view-nav" aria-label="Разделы склада">
         <a href="#stock-view" aria-current="page">Остатки</a>
         <a href="#dashboard">Дашборд</a>
@@ -135,7 +135,7 @@
         <p id="changes-missing" class="changes-gap" hidden></p>
         <div id="changes-tools" class="inventory-header" hidden>
           <div class="filters">
-            <label>Поиск<input id="changes-search" type="search" placeholder="Баркод, название или МХ"></label>
+            <label>Поиск<input id="changes-search" type="search" placeholder="Баркод, название, магазин или МХ"></label>
             <label>Тип изменения
               <select id="changes-kind">
                 <option value="">Все изменения</option><option value="gain">Прирост</option>
@@ -147,7 +147,7 @@
           <p id="changes-visible" role="status"></p>
         </div>
         <div id="changes-table" class="table" tabindex="0" role="region" aria-label="Изменения по баркодам" hidden>
-          <table><thead><tr><th>Баркод</th><th>Название</th><th>Было</th><th>Стало</th><th>Разница</th><th>Изменения по МХ</th></tr></thead><tbody id="changes-rows"></tbody></table>
+          <table><thead><tr><th>Баркод</th><th>Название</th><th>Магазин</th><th>Было</th><th>Стало</th><th>Разница</th><th>Изменения по МХ</th></tr></thead><tbody id="changes-rows"></tbody></table>
         </div>
       </div>
     </section>
@@ -194,7 +194,7 @@
           </div>
           <p id="demand-status" role="status">Загрузите сохранённые остатки.</p>
           <table class="demand-table" role="table" aria-label="Товары-лидеры по магазинам">
-            <thead><tr><th scope="col">Магазин</th><th scope="col">Товар (НМ)</th><th scope="col">Количество, шт.</th><th scope="col">Среднее, шт./сутки</th></tr></thead>
+            <thead><tr><th scope="col">Магазин</th><th scope="col">Товар (НМ)</th><th scope="col"><button type="button" class="sort-header" data-sort-group="demand" data-sort-key="units">Количество, шт.</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="demand" data-sort-key="average">Среднее, шт./сутки</button></th></tr></thead>
             <tbody id="demand-ranking" role="rowgroup"></tbody>
           </table>
           <button id="demand-more" class="secondary" type="button" aria-controls="demand-ranking" aria-expanded="false" hidden></button>
@@ -242,7 +242,7 @@
         <p id="store-summary-status" class="overview-status" role="status">Загрузите сохранённые остатки.</p>
       </header>
       <div id="store-summary-table" class="panel table" tabindex="0" role="region" aria-label="Остатки по магазинам" hidden>
-        <table><thead><tr><th scope="col">Магазин WB</th><th scope="col">МХ с товаром</th><th scope="col">Уникальных НМ</th><th scope="col">Всего штук</th></tr></thead>
+        <table><thead><tr><th scope="col">Магазин WB</th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="locations">МХ с товаром</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="articles">Уникальных НМ</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="units">Всего штук</button></th></tr></thead>
           <tbody id="store-summary-rows"></tbody>
         </table>
       </div>
