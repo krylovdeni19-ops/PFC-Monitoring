@@ -379,8 +379,8 @@ updateScanZone();
 function startWarehouse(retry) {
   const zone = scanZone.value;
   showScanError('');
-  if (document.documentElement.dataset.pfcWarehouse !== 'ready') {
-    $('progress').textContent = 'Установите расширение ПФЦ 0.8.5 и обновите страницу.';
+  if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
+    $('progress').textContent = 'Установите расширение ПФЦ 1.2.8 и обновите страницу.';
     return;
   }
   if (!address.validity.valid) {
@@ -438,6 +438,10 @@ function warehouseEta(job) {
   return ' · Осталось ≈ ' + duration + (writeMs ? '' : ' до окончания проверки WB');
 }
 
+window.addEventListener('pfc:scan-accepted', () => {
+  $('progress').textContent = 'Сервер принял запуск. Ход проверки — в общем статусе.';
+  pollSharedScan();
+});
 let localScanId;
 window.addEventListener('pfc:scan-progress', ({detail: job}) => {
   if (!job) return;
@@ -515,6 +519,10 @@ window.addEventListener('pfc:shared-scan', ({detail}) => {
     summary.textContent = detail.error || 'Данных об обходе пока нет.';
     return;
   }
+  if (job.source === 'server' && !localScanId) {
+    $('retry-scan').hidden = !(job.phase === 'done' && job.failed > 0);
+    $('retry-save').hidden = !(job.phase === 'error' || (['scan','save'].includes(job.phase) && Date.now()-job.updated > 180000));
+  }
   const working = job.phase === 'scan' || job.phase === 'save';
   const stale = working && Date.now() - job.updated > 180000;
   title.textContent = stale ? 'Обход давно не передавал статус' : {
@@ -533,7 +541,7 @@ window.addEventListener('load', pollSharedScan, {once: true});
 document.addEventListener('visibilitychange', () => { pollWarehouse(); pollSharedScan(); });
 
 function autoLoad() {
-  if (!address.value || document.documentElement.dataset.pfcWarehouse !== 'ready') return;
+  if (!address.value || document.documentElement.dataset.pfcRemoteQueue !== 'ready') return;
   showReadStatus('Загружаем последний сохранённый отчёт…', 'loading');
   sendWarehouse('pfc:connect', {url: address.value, background: true});
 }
@@ -1340,8 +1348,8 @@ $('locations-form').onsubmit = event => {
 };
 for (const [id, active] of [['locations-enable', true], ['locations-disable', false]]) {
   $(id).onclick = () => {
-    if (document.documentElement.dataset.pfcLocations !== 'ready') {
-      $('locations-status').textContent = 'Обновите расширение ПФЦ до 0.8.5.';
+    if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
+      $('locations-status').textContent = 'Обновите расширение ПФЦ до 1.2.8.';
       return;
     }
     if (!writer.value.trim() || !writer.validity.valid) {
@@ -1374,8 +1382,8 @@ function openSellerDetails(article) {
   $('seller-fields').hidden = true;
   $('seller-title').textContent = 'Продавец · ' + article;
   dialog.showModal();
-  if (document.documentElement.dataset.pfcSeller !== 'ready') {
-    $('seller-status').textContent = 'Обновите расширение ПФЦ до 0.9.1 и перезагрузите страницу.';
+  if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
+    $('seller-status').textContent = 'Обновите расширение ПФЦ до 1.2.8 и перезагрузите страницу.';
     return;
   }
   $('seller-status').textContent = 'Ищем продавца на Wildberries и сохраняем в Google Таблицу…';
@@ -1401,24 +1409,6 @@ window.addEventListener('pfc:seller-result', event => {
   $('seller-fields').hidden = false;
 });
 
-function requestSellerBatchArticle(article, writerAddress) {
-  const requestId = crypto.randomUUID();
-  return new Promise(resolve => {
-    function receive(event) {
-      if (event.detail.requestId !== requestId) return;
-      window.removeEventListener('pfc:seller-result', receive);
-      clearTimeout(timeout);
-      resolve(event.detail);
-    }
-    const timeout = setTimeout(() => {
-      window.removeEventListener('pfc:seller-result', receive);
-      resolve({saveError: 'Расширение не ответило вовремя.'});
-    }, 90000);
-    window.addEventListener('pfc:seller-result', receive);
-    window.dispatchEvent(new CustomEvent('pfc:seller-find', {detail: {article, requestId, writer: writerAddress}}));
-  });
-}
-
 const sellerResumeKey = 'pfc-seller-resume-122';
 const sellerBatchButton = $('seller-all');
 function updateSellerBatchButton() {
@@ -1434,8 +1424,8 @@ sellerBatchButton.addEventListener('click', async event => {
   status.hidden = false;
   errors.hidden = true;
   list.replaceChildren();
-  if (document.documentElement.dataset.pfcSeller !== 'ready') {
-    status.textContent = 'Обновите расширение ПФЦ до 0.9.1 и перезагрузите страницу.';
+  if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
+    status.textContent = 'Обновите расширение ПФЦ до 1.2.8 и перезагрузите страницу.';
     return;
   }
   if (!locationCatalog || !writer.value.trim() || !writer.reportValidity()) {
@@ -1464,45 +1454,15 @@ sellerBatchButton.addEventListener('click', async event => {
   sessionStorage.setItem(sellerResumeKey, articles[first]);
   const remaining = articles.slice(first);
   button.disabled = true;
-  let saved = 0;
-  let checked = 0;
-  let pausedOnWrite = false;
-  try {
-    for (const [index, article] of remaining.entries()) {
-      sessionStorage.setItem(sellerResumeKey, article);
-      status.textContent = 'Проверяем НМ ' + article + ' · ' + (first + index + 1) + ' из ' + articles.length;
-      let result = await requestSellerBatchArticle(article, writerAddress);
-      for (const delay of [2000, 5000]) {
-        if (result.saved || !result.saveError) break;
-        status.textContent = 'Ошибка записи НМ ' + article + ' · повтор через ' + delay / 1000 + ' с';
-        await new Promise(resolve => setTimeout(resolve, delay));
-        const retry = await requestSellerBatchArticle(article, writerAddress);
-        if (retry.saved || retry.saveError) result = retry;
-        else break;
-      }
-      checked++;
-      if (result.saved) {
-        saved++;
-        continue;
-      }
-      const li = document.createElement('li');
-      li.textContent = article + ' · ' + (result.saveError || result.error || 'Запись не подтверждена.').replace(/ и нажмите «Продолжить обход»/, '');
-      list.append(li);
-      errors.hidden = false;
-      if (result.saveError) {
-        pausedOnWrite = true;
-        break;
-      }
-    }
-    const blocked = pausedOnWrite;
-    if (!blocked) sessionStorage.removeItem(sellerResumeKey);
-    status.textContent = 'Проверено за этот запуск: ' + checked + ' из ' + remaining.length + ' · Записано: ' + saved +
-      ' · Проблемных: ' + (checked - saved) +
-      (blocked ? ' · Проверьте ссылку записи /exec. Затем нажмите «Продолжить проверку поставщиков».' : '');
-  } finally {
+  window.addEventListener('pfc:seller-batch-result', ({detail}) => {
     button.disabled = false;
+    if (detail.ok) sessionStorage.removeItem(sellerResumeKey);
+    status.textContent = detail.ok ? 'Передано серверу артикулов: ' + detail.data.queued +
+      '. Ход выполнения — в листе «Команды сервера».' : detail.error;
     updateSellerBatchButton();
-  }
+  }, {once:true});
+  status.textContent = 'Передаём список серверу…';
+  window.dispatchEvent(new CustomEvent('pfc:seller-batch',{detail:{articles:remaining,writer:writerAddress}}));
 });
 
 const transactionsButton = $('transactions-refresh');
@@ -1525,17 +1485,17 @@ window.addEventListener('pfc:shipment-error', ({detail}) => { transactionsStatus
 window.addEventListener('pfc:shipment-history', ({detail}) => showSavedShipments(detail));
 function refreshTransactions() {
   if (transactionsButton.disabled) return;
-  if (document.documentElement.dataset.pfcTransactions !== 'ready') {
+  if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
     transactionsStatus.textContent = 'Проверьте, что расширение ПФЦ включено и настроено для адреса этого сайта, затем обновите страницу.';
     return;
   }
   transactionsButton.disabled = true;
   const requestId = ++transactionsRequest;
-  transactionsStatus.textContent = 'Открываем «Все транзакции» в фоне…';
+  transactionsStatus.textContent = 'Запрашиваем «Все транзакции» на сервере…';
   transactionsTimeout = setTimeout(() => {
     transactionsStatus.textContent = 'Расширение не ответило. Повторите чтение.';
     transactionsButton.disabled = false;
-  }, 60000);
+  }, 260000);
   sendWarehouse('pfc:transactions', {writer: writer.value.trim(), requestId});
 }
 
@@ -1570,25 +1530,7 @@ window.addEventListener('pfc:transactions-result', ({detail}) => {
     .filter(Boolean).join(' · ');
 });
 
-const transactionsRoot = document.documentElement;
-if (!writer.value.trim() || window.matchMedia('(max-width: 720px)').matches) {
-  transactionsStatus.textContent = 'История отгрузок загрузится из Google Таблицы.';
-} else if (transactionsRoot.dataset.pfcTransactions === 'ready') {
-  refreshTransactions();
-} else {
-  transactionsStatus.textContent = 'Ждём подключения расширения для чтения транзакций…';
-  const ready = new MutationObserver(() => {
-    if (transactionsRoot.dataset.pfcTransactions !== 'ready') return;
-    ready.disconnect();
-    clearTimeout(readyTimeout);
-    refreshTransactions();
-  });
-  const readyTimeout = setTimeout(() => {
-    ready.disconnect();
-    transactionsStatus.textContent = 'Расширение для транзакций не подключилось. Проверьте, что расширение ПФЦ включено и настроено для адреса этого сайта, затем обновите страницу.';
-  }, 8000);
-  ready.observe(transactionsRoot, {attributes: true, attributeFilter: ['data-pfc-transactions']});
-}
+transactionsStatus.textContent = 'Загружаем сохранённые отгрузки. Для свежих данных нажмите «Прочитать транзакции».';
 
 function shipmentPeriodTotals(days) {
   let covered = 0;
@@ -2196,15 +2138,15 @@ const scheduleDate = new Intl.DateTimeFormat('ru-RU', {
 
 $('scan-settings').addEventListener('toggle', () => {
   if (!$('scan-settings').open) return;
-  if (document.documentElement.dataset.pfcSchedule !== 'ready') {
-    scheduleStatusField.textContent = 'Для автообхода обновите расширение Chrome до 1.0.5.';
+  if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
+    scheduleStatusField.textContent = 'Для автообхода обновите расширение Chrome до 1.2.8.';
     return;
   }
-  sendWarehouse('pfc:schedule');
+  sendWarehouse('pfc:schedule', {writer:writer.value.trim()});
 });
 scheduleSave.onclick = () => {
-  if (document.documentElement.dataset.pfcSchedule !== 'ready') {
-    scheduleStatusField.textContent = 'Для автообхода обновите расширение Chrome до 1.0.5.';
+  if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
+    scheduleStatusField.textContent = 'Для автообхода обновите расширение Chrome до 1.2.8.';
     return;
   }
   scheduleSave.disabled = true;
