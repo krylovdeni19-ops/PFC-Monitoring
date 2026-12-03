@@ -61,18 +61,35 @@ function updateStoreFilter() {
   storeFilter.value = [...storeFilter.options].some(option => option.value === previous) ? previous : '';
 }
 
+let packageLitres = new Map();
+const litreFormat = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 6});
+function addVolume(sum, row) {
+  const count = Number(row[4]) || 0;
+  const unit = packageLitres.get(String(row[5]).trim());
+  if (unit) sum.litres += unit * count;
+  else sum.missing += count;
+  return sum;
+}
+function volumeOf(items) {
+  return items.reduce(addVolume, {litres: 0, missing: 0});
+}
+function volumeText(sum) {
+  const known = sum.missing && !sum.litres ? '—' : litreFormat.format(sum.litres) + ' л';
+  return known + (sum.missing ? ' · без габаритов: ' + sum.missing + ' шт.' : '');
+}
 function summarizeStores(stock) {
   const groups = new Map();
   for (const row of stock) {
     if (row[1] !== 'С товаром') continue;
     const key = storeKey(row);
     if (!groups.has(key)) {
-      groups.set(key, {key, name: storeName(row) || unknownStoreLabel, locations: new Set(), articles: new Set(), units: 0});
+      groups.set(key, {key, name: storeName(row) || unknownStoreLabel, locations: new Set(), articles: new Set(), litres: 0, missing: 0, units: 0});
     }
     const group = groups.get(key);
     group.locations.add(row[0]);
     const article = String(row[5]).trim();
     if (/^[1-9]\d*$/.test(article)) group.articles.add(article);
+    addVolume(group, row);
     group.units += Number(row[4]) || 0;
   }
   return [...groups.values()].sort((a, b) => b.units - a.units || a.name.localeCompare(b.name, 'ru'));
@@ -132,10 +149,10 @@ function renderStoreSummary() {
       const key = 'store:' + name;
       if (keys.has(key)) continue;
       keys.add(key);
-      groups.push({key, name, locations: new Set(), articles: new Set(), units: 0});
+      groups.push({key, name, locations: new Set(), articles: new Set(), litres: 0, missing: 0, units: 0});
     }
   }
-  const value = group => summarySort.key === 'units' ? group.units : group[summarySort.key].size;
+  const value = group => ['units','litres'].includes(summarySort.key) ? group[summarySort.key] : group[summarySort.key].size;
   groups.sort((a, b) => summarySort.direction * (value(a) - value(b)) || a.name.localeCompare(b.name, 'ru'));
   const format = new Intl.NumberFormat('ru-RU');
   $('store-summary-status').textContent = groups.length
@@ -158,7 +175,8 @@ function renderStoreSummary() {
     for (const count of [group.locations.size, group.articles.size, group.units]) {
       tr.insertCell().textContent = format.format(count);
     }
-    labelMobileCells(tr, ['', 'МХ с товаром', 'Уникальных НМ', 'Всего штук']);
+    tr.insertCell().textContent = volumeText(group);
+    labelMobileCells(tr, ['', 'МХ с товаром', 'Уникальных НМ', 'Всего штук', 'Объём']);
     body.append(tr);
   }
   $('store-summary-rows').replaceChildren(body);
@@ -711,6 +729,10 @@ function renderHistory() {
 $('history-form').addEventListener('submit', event => event.preventDefault());
 for (const field of [historyMode, historyFrom, historyTo]) field.addEventListener('change', renderHistory);
 window.addEventListener('pfc:changes', ({detail: report}) => {
+  packageLitres = new Map(report?.packageLitres || []);
+  renderWarehouseMap();
+  const openAddress = $('map-details').dataset.address;
+  if ($('map-details').open && openAddress) openMapCell(openAddress);
   historicalStores = new Map(report?.barcodeStores ?? []);
   automaticReport = report;
   renderMaxActivity(report?.maxActivity);
@@ -774,15 +796,20 @@ function openMapCell(address) {
   const barcodes = new Set(items.map(row => row[2]).filter(Boolean));
   const format = new Intl.NumberFormat('ru-RU');
   const totals = $('map-cell-totals');
-  totals.hidden = items.length === 0;
+  totals.hidden = !entry;
   totals.textContent = 'Позиций: ' + format.format(items.length) +
     ' · Баркодов: ' + format.format(barcodes.size) +
-    ' · Всего: ' + format.format(total) + ' шт.';
+    ' · Всего: ' + format.format(total) + ' шт. · Объём: ' + volumeText(volumeOf(items));
   const wrap = $('map-products-table');
   wrap.hidden = items.length === 0;
   $('map-cell-empty').hidden = items.length > 0;
   $('map-cell-empty').textContent = entry ? 'В ячейке нет товара.' : 'Данные проверки этой ячейки ещё не загружены.';
   const body = document.createDocumentFragment();
+  const byBarcode = new Map();
+  for (const row of items) {
+    const key = String(row[2]);
+    byBarcode.set(key, addVolume(byBarcode.get(key) || {litres: 0, missing: 0}, row));
+  }
   for (const row of items) {
     const tr = document.createElement('tr');
     for (const field of [row[3], row[2]]) tr.insertCell().textContent = field || '—';
@@ -792,13 +819,17 @@ function openMapCell(address) {
     else article.textContent = row[5] || '—';
     tr.insertCell().textContent = storeName(row) || '—';
     tr.insertCell().textContent = format.format(Number(row[4]) || 0);
-    labelMobileCells(tr, ['', 'Баркод', 'Артикул WB', 'Магазин WB', 'Количество']);
+    const unit = packageLitres.get(String(row[5]).trim());
+    tr.insertCell().textContent = unit ? litreFormat.format(unit) : '—';
+    tr.insertCell().textContent = volumeText(byBarcode.get(String(row[2])));
+    labelMobileCells(tr, ['', 'Баркод', 'Артикул WB', 'Магазин WB', 'Количество', 'Л/ед.', 'Объём БК в МХ']);
     body.append(tr);
   }
   $('map-products').replaceChildren(body);
   wrap.scrollTop = 0;
   wrap.scrollLeft = 0;
-  $('map-details').showModal();
+  $('map-details').dataset.address = address;
+  if (!$('map-details').open) $('map-details').showModal();
 }
 
 function stockSnapshotTotals(cells, common) {
@@ -1018,6 +1049,23 @@ function renderDashboardZones() {
   container.replaceChildren();
   const ready = Boolean(locationCatalog) && mapLoaded;
   $('dashboard-zones-status').hidden = ready;
+  const stock = rows.filter(row => row[1] === 'С товаром');
+  $('volume-total').textContent = mapLoaded ? volumeText(volumeOf(stock)) : 'Загрузите остатки.';
+  const cells = [...mapCells].map(([address, entry]) => ({address, ...volumeOf(entry.products)}))
+    .filter(cell => cell.litres > 0).sort((a,b) => b.litres-a.litres).slice(0,5);
+  $('volume-cells').replaceChildren(...cells.map(cell => {
+    const item = document.createElement('li');
+    item.append(dashboardButton(cell.address, () => openMapCell(cell.address)), ' · ' + volumeText(cell));
+    return item;
+  }));
+  $('volume-cells-status').textContent = cells.length ? 'Паллетные и стеллажные места' : 'Нет данных для сравнения.';
+  const ranking = summarizeStores(stock).filter(group => group.litres > 0).sort((a,b) => b.litres-a.litres);
+  $('volume-ranking').replaceChildren(...ranking.slice(0,5).map(group => {
+    const item = document.createElement('li');
+    item.textContent = group.name + ' · ' + volumeText(group);
+    return item;
+  }));
+  $('volume-ranking-status').textContent = ranking.length ? 'По известному объёму упаковок' : 'Нет данных для сравнения.';
   if (!ready) return;
   const counts = dashboardZoneCounts(locationCatalog, mapCells);
   for (const [zone, label] of [['pallets', 'Паллетные места'], ['racks', 'Стеллажи']]) {
@@ -1052,7 +1100,14 @@ function renderDashboardZones() {
       renderWarehouseMap();
       location.hash = 'warehouse-map';
     }), occupancy);
-    line.append(header, bar, details);
+    const zoneVolume = {litres: 0, missing: 0};
+    for (const [mx, active] of locationCatalog) {
+      if (active && mx.startsWith('01.01.') === (zone === 'pallets'))
+        for (const row of mapCells.get(mx)?.products || []) addVolume(zoneVolume, row);
+    }
+    const volumeLine = document.createElement('p');
+    volumeLine.textContent = 'Объём товара: ' + volumeText(zoneVolume);
+    line.append(header, bar, details, volumeLine);
     container.append(line);
   }
 }
@@ -1116,6 +1171,14 @@ function renderWarehouseMap() {
       button.dataset.address = address;
       button.textContent = label;
       button.title = address + ' · ' + (state || 'Не проверено');
+      if (state === 'С товаром') {
+        const volume = volumeText(volumeOf(mapCells.get(address).products));
+        button.title += ' · ' + volume;
+        const caption = document.createElement('small');
+        caption.style.display = 'block';
+        caption.textContent = volume.split(' · ')[0];
+        button.append(caption);
+      }
       button.setAttribute('aria-label', button.title);
       cells.append(button);
     }

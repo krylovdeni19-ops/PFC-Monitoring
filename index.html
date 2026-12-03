@@ -9,7 +9,7 @@
   <title>PFC Analitik</title>
   <link rel="stylesheet" href="style.css?v=1.2.1">
   <script src="stock-xlsx.js?v=1.0.6" defer></script>
-  <script src="app.js?v=1.2.6" defer></script>
+  <script src="app.js?v=1.2.7" defer></script>
 <style>
 :is(#server-presence,#status,#read-status,#mobile-reader-status):not(:empty)::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .55em; border-radius: 50%; background: #aebcc7; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status)[data-state="ok"]::before { background: #80df91; }
@@ -21,7 +21,7 @@
   <a class="skip-link" href="#main-content">К содержимому</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.6</small></a>
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.7</small></a>
       <nav class="view-nav" aria-label="Разделы склада">
         <a href="#stock-view" aria-current="page">Остатки</a>
         <a href="#dashboard">Дашборд</a>
@@ -181,10 +181,12 @@
           </table>
         </section>
         <section class="panel dashboard-panel dashboard-capacity" data-dashboard-module="capacity">
-          <h2>Загрузка склада</h2>
+          <h2>Загрузка склада</h2><p>Объём остатков: <strong id="volume-total">—</strong></p>
           <p id="dashboard-zones-status">Загрузите сохранённые остатки и справочник МХ.</p>
           <div id="dashboard-zones"></div>
         </section>
+        <section class="panel dashboard-panel" data-dashboard-module="volume-cells"><h2>Топ МХ по объёму</h2><p id="volume-cells-status"></p><ol id="volume-cells"></ol></section>
+        <section class="panel dashboard-panel" data-dashboard-module="volume-stores"><h2>Топ магазинов по объёму</h2><p id="volume-ranking-status"></p><ol id="volume-ranking"></ol></section>
         <section class="panel dashboard-panel dashboard-ranking" data-dashboard-module="ranking">
           <div class="dashboard-heading">
             <h2>Остатки по магазинам</h2>
@@ -249,7 +251,7 @@
         <p id="store-summary-status" class="overview-status" role="status">Загрузите сохранённые остатки.</p>
       </header>
       <div id="store-summary-table" class="panel table" tabindex="0" role="region" aria-label="Остатки по магазинам" hidden>
-        <table><thead><tr><th scope="col">Магазин WB</th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="locations">МХ с товаром</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="articles">Уникальных НМ</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="units">Всего штук</button></th></tr></thead>
+        <table><thead><tr><th scope="col">Магазин WB</th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="locations">МХ с товаром</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="articles">Уникальных НМ</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="units">Всего штук</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="summary" data-sort-key="litres">Объём, л</button></th></tr></thead>
           <tbody id="store-summary-rows"></tbody>
         </table>
       </div>
@@ -290,7 +292,7 @@
           <p id="map-cell-empty" hidden></p>
           <div id="map-products-table" class="table" tabindex="0" role="region" aria-label="Товары в ячейке" hidden>
             <table>
-              <thead><tr><th scope="col">Название</th><th scope="col">Баркод</th><th scope="col">Артикул WB</th><th scope="col">Магазин WB</th><th scope="col">Количество</th></tr></thead>
+              <thead><tr><th scope="col">Название</th><th scope="col">Баркод</th><th scope="col">Артикул WB</th><th scope="col">Магазин WB</th><th scope="col">Количество</th><th scope="col">Л/ед.</th><th scope="col">Объём БК в МХ</th></tr></thead>
               <tbody id="map-products"></tbody>
             </table>
           </div>
