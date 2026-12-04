@@ -568,7 +568,7 @@ window.addEventListener('load', pollSharedScan, {once: true});
 document.addEventListener('visibilitychange', () => { pollWarehouse(); pollSharedScan(); });
 
 function autoLoad() {
-  if (!address.value || document.documentElement.dataset.pfcRemoteQueue !== 'ready') return;
+  if (!address.value || document.documentElement.dataset.pfcExtension !== 'ready') return;
   showReadStatus('Загружаем последний сохранённый отчёт…', 'loading');
   sendWarehouse('pfc:connect', {url: address.value, background: true});
 }
@@ -1505,7 +1505,13 @@ const transactionsStatus = $('transactions-status');
 let transactionsTimeout;
 let transactionsRequest = 0;
 let shipmentHistory;
+let shipmentResponseReceived = false;
 function showSavedShipments(history) {
+  shipmentResponseReceived = true;
+  if (!history || !Object.keys(history).length) {
+    showShipmentError('Google вернул пустую историю. Проверьте, что ссылка чтения ведёт к рабочей таблице склада.');
+    return;
+  }
   const today = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Moscow'
   }).formatToParts(new Date()).filter(part => ['day', 'month', 'year'].includes(part.type))
@@ -1517,10 +1523,16 @@ function showSavedShipments(history) {
   transactionsStatus.textContent = 'Данные из Google Таблицы';
 }
 function showShipmentError(message) {
+  shipmentResponseReceived = true;
   transactionsStatus.textContent = $('shipment-status').textContent = 'Ошибка чтения отгрузок. ' + message;
 }
 window.addEventListener('pfc:shipment-error', ({detail}) => showShipmentError(detail));
 window.addEventListener('pfc:shipment-history', ({detail}) => showSavedShipments(detail));
+window.addEventListener('pfc:result', () => {
+  if (!shipmentResponseReceived) {
+    showShipmentError('Проект чтения передал остатки без истории отгрузок. Загрузите отгрузки отдельно.');
+  }
+});
 function refreshTransactions() {
   if (transactionsButton.disabled) return;
   if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
@@ -1549,7 +1561,7 @@ window.addEventListener('pfc:transactions-result', ({detail}) => {
     return;
   }
   const {totals, history, saved, wbError, sheetError} = detail.data;
-  if (!saved && !history && shipmentHistory?.saved) {
+  if (!Object.keys(saved || history || {}).length && shipmentHistory?.saved) {
     transactionsStatus.textContent = [wbError, sheetError, 'Показаны сохранённые данные.'].filter(Boolean).join(' · ');
     return;
   }
@@ -1754,29 +1766,36 @@ mobileReaderInput.value = address.value;
 
 mobileForm.addEventListener('submit', event => {
   event.preventDefault();
+  openReaderPopup(false);
+});
+$('shipment-reload').addEventListener('click', () => openReaderPopup(true));
+
+function openReaderPopup(shipmentOnly) {
   if (pendingMobileRead) return;
+  const targetStatus = shipmentOnly ? $('shipment-status') : mobileStatus;
+  const button = shipmentOnly ? $('shipment-reload') : mobileForm.querySelector('button');
   let url;
   try {
-    url = mobileReaderAddress(mobileReaderInput.value);
+    url = mobileReaderAddress(shipmentOnly ? address.value : mobileReaderInput.value);
   } catch {
-    mobileStatus.dataset.state = 'error';
-    mobileStatus.textContent = 'Укажите ссылку /exec из проекта Apps Script чтения.';
+    targetStatus.dataset.state = 'error';
+    targetStatus.textContent = 'Укажите ссылку /exec из проекта Apps Script чтения.';
     return;
   }
   const nonce = crypto.randomUUID();
   url.searchParams.set('mobileBridge', nonce);
+  if (shipmentOnly) url.searchParams.set('shipments', '1');
   const popup = window.open(url.href, '_blank', 'popup,width=480,height=620');
   if (!popup) {
-    mobileStatus.dataset.state = 'warning';
-    mobileStatus.textContent = 'Разрешите открытие окна Google и нажмите кнопку ещё раз.';
+    targetStatus.dataset.state = 'warning';
+    targetStatus.textContent = 'Разрешите открытие окна Google и нажмите кнопку ещё раз.';
     return;
   }
-  const button = mobileForm.querySelector('button');
   button.disabled = true;
   address.value = url.origin + url.pathname;
   try { localStorage.setItem('pfc-reader-url', address.value); } catch {}
-  mobileStatus.dataset.state = 'loading';
-  mobileStatus.textContent = 'Войдите в открывшемся окне Google. Данные появятся здесь.';
+  targetStatus.dataset.state = 'loading';
+  targetStatus.textContent = 'Войдите в открывшемся окне Google. Данные появятся здесь.';
   const expires = Date.now() + 120000;
   const timeout = setInterval(() => {
     const expired = Date.now() >= expires;
@@ -1784,13 +1803,13 @@ mobileForm.addEventListener('submit', event => {
     clearInterval(timeout);
     pendingMobileRead = undefined;
     button.disabled = false;
-    mobileStatus.dataset.state = 'error';
-    mobileStatus.textContent = expired
+    targetStatus.dataset.state = 'error';
+    targetStatus.textContent = expired
       ? 'Google не передал данные за 2 минуты. Закройте окно входа и повторите загрузку.'
       : 'Окно Google закрыто. Для загрузки нажмите кнопку ещё раз.';
   }, 750);
-  pendingMobileRead = {nonce, popup, timeout, button};
-});
+  pendingMobileRead = {nonce, popup, timeout, button, shipmentOnly};
+}
 
 window.addEventListener('message', event => {
   const pending = pendingMobileRead;
@@ -1802,6 +1821,14 @@ window.addEventListener('message', event => {
   pendingMobileRead = undefined;
   pending.button.disabled = false;
   pending.popup.close();
+  if (pending.shipmentOnly) {
+    if (message.error) showShipmentError(message.error);
+    else if (message.data?.shipmentOnly === true || message.data?.history || message.data?.shipmentsError) {
+      if (message.data.shipmentsError) showShipmentError(message.data.shipmentsError);
+      else showSavedShipments(message.data.history);
+    } else showShipmentError('Открылась старая версия проекта чтения. Обновите развертывание Apps Script.');
+    return;
+  }
   if (message.error) {
     mobileStatus.dataset.state = 'error';
     mobileStatus.textContent = message.error;
