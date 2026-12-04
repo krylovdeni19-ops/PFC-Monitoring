@@ -8,8 +8,8 @@
   <link rel="apple-touch-icon" href="./pfc-192.png">
   <title>PFC Analitik</title>
   <link rel="stylesheet" href="style.css?v=1.2.1">
-  <script src="stock-xlsx.js?v=1.0.6" defer></script>
-  <script src="app.js?v=1.2.12" defer></script>
+  <script src="stock-xlsx.js?v=1.3.1" defer></script>
+  <script src="app.js?v=1.3.1" defer></script>
 <style>
 :is(#server-presence,#status,#read-status,#mobile-reader-status):not(:empty)::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .55em; border-radius: 50%; background: #aebcc7; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status)[data-state="ok"]::before { background: #80df91; }
@@ -41,7 +41,7 @@
   <a class="skip-link" href="#main-content">К содержимому</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.12</small></a>
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.3.1</small></a>
       <nav class="view-nav" aria-label="Разделы склада">
         <a href="#stock-view" aria-current="page">Остатки</a>
         <a href="#dashboard">Дашборд</a>
@@ -221,13 +221,14 @@
         <section class="panel dashboard-panel dashboard-ranking" data-dashboard-module="demand">
           <div class="dashboard-heading">
             <h2>Топ магазинов по расходу</h2>
-            <label>Период <select id="demand-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label>
+            <label>Период <select id="demand-period"><option value="1">1 сутки</option><option value="7" selected>7 дней</option><option value="30">30 дней</option></select></label>
           </div>
           <p id="demand-status" role="status">Загрузите сохранённые остатки.</p>
           <table class="demand-table" role="table" aria-label="Товары-лидеры по магазинам">
             <thead><tr><th scope="col">Магазин</th><th scope="col">Товар (НМ)</th><th scope="col"><button type="button" class="sort-header" data-sort-group="demand" data-sort-key="units">Количество, шт.</button></th><th scope="col"><button type="button" class="sort-header" data-sort-group="demand" data-sort-key="average">Среднее, шт./сутки</button></th></tr></thead>
             <tbody id="demand-ranking" role="rowgroup"></tbody>
           </table>
+          <button id="demand-export" type="button" class="secondary" disabled>Скачать Excel</button>
           <button id="demand-more" class="secondary" type="button" aria-controls="demand-ranking" aria-expanded="false" hidden></button>
         </section>
       <section class="panel dashboard-panel dashboard-trend dashboard-shipments" data-dashboard-module="shipments">

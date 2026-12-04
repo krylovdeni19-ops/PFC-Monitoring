@@ -2379,6 +2379,14 @@ function renderDemandRanking() {
   const stores = ranked.slice(0, 10);
   const toggle = $('demand-more');
   const expanded = toggle.getAttribute('aria-expanded') === 'true';
+  const shown = expanded ? stores : stores.slice(0, 5);
+  const exportButton = $('demand-export');
+  exportButton.disabled = !shown.length;
+  exportButton.onclick = () => window.downloadDemandXlsx([
+    ['Магазин WB','НМ','Товар','Количество, шт.','Среднее, шт./сутки','Период, суток','Сопоставлено суток','По дату МСК'],
+    ...shown.map(({name, top}) => [name, String(top.article), top.name, top.units,
+      top.units / intervals.length, period, intervals.length, new Date(latest * 86400000).toISOString().slice(0,10)])
+  ], period);
   toggle.hidden = stores.length <= 5;
   toggle.textContent = expanded ? 'Свернуть до топ‑5' : 'Показать топ‑' + stores.length;
   for (const [index, store] of stores.entries()) {
