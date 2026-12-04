@@ -8,8 +8,8 @@
   <link rel="apple-touch-icon" href="./pfc-192.png">
   <title>PFC Analitik</title>
   <link rel="stylesheet" href="style.css?v=1.2.1">
-  <script src="stock-xlsx.js?v=1.3.1" defer></script>
-  <script src="app.js?v=1.3.1" defer></script>
+  <script src="stock-xlsx.js?v=1.3.2" defer></script>
+  <script src="app.js?v=1.3.2" defer></script>
 <style>
 :is(#server-presence,#status,#read-status,#mobile-reader-status):not(:empty)::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .55em; border-radius: 50%; background: #aebcc7; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status)[data-state="ok"]::before { background: #80df91; }
@@ -41,7 +41,7 @@
   <a class="skip-link" href="#main-content">К содержимому</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.3.1</small></a>
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.3.2</small></a>
       <nav class="view-nav" aria-label="Разделы склада">
         <a href="#stock-view" aria-current="page">Остатки</a>
         <a href="#dashboard">Дашборд</a>
@@ -401,8 +401,10 @@
     </header>
     <div class="store-detail-actions">
       <button type="button" class="secondary" id="store-detail-stock">Открыть остатки</button>
-      <button type="button" class="secondary" id="store-detail-export">Скачать Excel</button>
-      <label>Период <select id="store-detail-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label>
+      <button type="button" class="secondary" id="store-detail-export">Остатки в Excel</button>
+      <label>Период выгрузки <select id="stats-days"><option value="1">1 сутки</option><option value="3">3 дня</option><option value="7" selected>7 дней</option></select></label>
+      <button id="stats-export" class="secondary" type="button">Статистика по БК и НМ в Excel</button><span id="stats-message" role="status"></span>
+      <label>Период графика <select id="store-detail-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label>
     </div>
     <p id="store-detail-status" role="status"></p>
     <div id="store-detail-chart" class="store-detail-chart" aria-label="Снижение остатков по дням"></div>

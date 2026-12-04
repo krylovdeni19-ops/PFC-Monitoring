@@ -772,6 +772,7 @@ window.addEventListener('pfc:changes', ({detail: report}) => {
   historicalStores = new Map(report?.barcodeStores ?? []);
   automaticReport = report;
   renderMaxActivity(report?.maxActivity);
+  statsSnapshots = (report?.dailyTrend || []).filter(day => Array.isArray(day.storeProducts));
   storeDeclines = report?.storeDeclines ?? [];
   renderDemandRanking();
   updateReplenishment(report?.replenishment);
@@ -2119,6 +2120,7 @@ dashboardMobile.addEventListener('change', restoreDashboardLayout);
 restoreDashboardLayout();
 
 let storeDeclines = [];
+let statsSnapshots = [];
 let detailStore;
 const storeDetails = $('store-details');
 const storeDate = new Intl.DateTimeFormat('ru-RU', {day: '2-digit', month: '2-digit', timeZone: 'UTC'});
@@ -2126,6 +2128,7 @@ const storeNumber = new Intl.NumberFormat('ru-RU');
 
 function openStoreDetails(key, name) {
   detailStore = {key, name};
+  $('stats-message').textContent = '';
   $('store-details-title').textContent = name;
   const hasStock = rows.some(row => row[1] === 'С товаром' && storeKey(row) === key);
   $('store-detail-stock').disabled = !hasStock;
@@ -2438,3 +2441,56 @@ function renderMaxActivity(activity) {
   }
 }
 $('max-activity-period').addEventListener('change', () => renderMaxActivity(automaticReport?.maxActivity));
+
+function storeStatistics(snapshots, store, period) {
+  const end = snapshots.at(-1)?.day;
+  if (end === undefined) return [];
+  const dates = Array.from({length:period + 1}, (_, i) => end - period + i);
+  const iso = day => new Date(day * 86400000).toISOString().slice(0, 10);
+  const available = new Map(snapshots.map(scan => [scan.day, scan]));
+  const products = new Map();
+  const balances = dates.map(day => {
+    const scan = available.get(day);
+    if (!scan) return null;
+    const quantities = new Map();
+    for (const row of scan.storeProducts) {
+      if (row[0] !== store) continue;
+      const key = JSON.stringify([row[1], row[2]]);
+      products.set(key, row);
+      quantities.set(key, row[4]);
+    }
+    return quantities;
+  });
+  const result = [['Магазин','БК','НМ','Товар','Было, шт.','Стало, шт.','Разница, шт.',
+    'Снижение, шт.','Прирост, шт.','Сопоставлено суток','Суток со снижением','Частота снижения, %',
+    'Среднее снижение, шт./сутки','Последнее снижение','МХ на конец','Объём единицы, л','Объём на конец, л',
+    ...dates.map(day => 'Остаток ' + iso(day))]];
+  for (const [key, [,barcode,article,name,,cells]] of products) {
+    const qty = balances.map(map => map ? map.get(key) ?? 0 : null);
+    let used = 0, falls = 0, loss = 0, gain = 0, lastFall = '';
+    for (let i = 1; i < dates.length; i++) {
+      if (qty[i] === null || qty[i-1] === null ||
+          available.get(dates[i]).layout !== available.get(dates[i-1]).layout) continue;
+      used++;
+      const delta = qty[i] - qty[i-1];
+      gain += Math.max(0,delta);
+      if (delta < 0) { falls++; loss -= delta; lastFall = iso(dates[i]); }
+    }
+    const start = qty[0], finish = qty.at(-1), unit = packageLitres.get(String(article));
+    result.push([store,String(barcode),String(article),name,start,finish,
+      start !== null && available.get(dates[0]).layout === available.get(end).layout ? finish-start : '',
+      used ? loss : '', used ? gain : '',used,used ? falls : '',used ? 100*falls/used : '',
+      used ? loss/used : '',lastFall,cells.join(', '),unit ?? '',unit ? unit*finish : '',...qty]);
+  }
+  return result;
+}
+$('stats-export').onclick = () => {
+  const period = Number($('stats-days').value);
+  const data = storeStatistics(statsSnapshots, detailStore.name, period);
+  if (data.length < 2) {
+    $('stats-message').textContent = statsSnapshots.length ? 'За период нет позиций магазина.' : 'Загрузите полные обходы через обновлённый проект чтения.';
+    return;
+  }
+  window.downloadStoreStatistics(data, detailStore.name, period);
+  $('stats-message').textContent = 'Позиций в выгрузке: ' + (data.length-1);
+};

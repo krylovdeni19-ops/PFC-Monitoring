@@ -119,6 +119,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
+  window.downloadStoreStatistics = (values, store, days) => download(values, store + ' ' + days + ' сут.', 'Статистика');
   window.downloadDemandXlsx = (values, period) => download(values, period + ' сут.', 'Расход по магазинам');
   window.downloadReplenishmentXlsx = (values, store) => download(values, store, 'К пополнению');
   window.downloadStockXlsx = (rows, store) => {
