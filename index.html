@@ -9,13 +9,26 @@
   <title>PFC Analitik</title>
   <link rel="stylesheet" href="style.css?v=1.2.1">
   <script src="stock-xlsx.js?v=1.0.6" defer></script>
-  <script src="app.js?v=1.2.9" defer></script>
+  <script src="app.js?v=1.2.10" defer></script>
 <style>
 :is(#server-presence,#status,#read-status,#mobile-reader-status):not(:empty)::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .55em; border-radius: 50%; background: #aebcc7; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status)[data-state="ok"]::before { background: #80df91; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status):is([data-state="warning"],[data-state="loading"])::before { background: #ffd166; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status):is([data-state="late"],[data-state="error"])::before { background: #ff7777; }
-#map-grid .map-cells {grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr))}
+#map-grid {align-items:start}
+#map-grid:has(.pallets) {grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}
+#map-grid .map-cells {grid-template-columns:repeat(3,minmax(0,1fr))}
+#map-grid .pallets {grid-template-columns:repeat(5,minmax(0,1fr))}
+#stock-results table {width:100%;min-width:0;table-layout:fixed}
+#stock-results :is(td,th,button,a,.pill) {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+#stock .filters {max-width:100%;flex-wrap:wrap}
+#stock .filters :is(label,select,input) {min-width:0;max-width:100%}
+@media(min-width:721px){
+ #stock-results :is(th,td) {padding:8px 4px;font-size:clamp(.75rem,1vw,.94rem)}
+ #stock-results th:nth-child(4) {width:17%}
+ #stock-results th:nth-child(3) {width:12%}
+ #stock-results th:nth-child(5) {width:8%}
+}
 #map-grid .map-cells button {height:auto;min-height:48px;line-height:1.28;padding:5px 3px;white-space:normal;}
 #map-grid .map-cells small {font-size:.77rem;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #dashboard .trend-plot {background-color:#f5f8fa;border-radius:8px}
@@ -28,7 +41,7 @@
   <a class="skip-link" href="#main-content">К содержимому</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.9</small></a>
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.10</small></a>
       <nav class="view-nav" aria-label="Разделы склада">
         <a href="#stock-view" aria-current="page">Остатки</a>
         <a href="#dashboard">Дашборд</a>

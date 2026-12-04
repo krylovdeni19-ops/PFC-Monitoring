@@ -1516,7 +1516,10 @@ function showSavedShipments(history) {
   $('transactions-prepared').textContent = Number.isFinite(prepared) ? prepared.toLocaleString('ru-RU') + ' шт.' : '—';
   transactionsStatus.textContent = 'Данные из Google Таблицы';
 }
-window.addEventListener('pfc:shipment-error', ({detail}) => { transactionsStatus.textContent = 'Отгрузки недоступны. ' + detail; });
+function showShipmentError(message) {
+  transactionsStatus.textContent = $('shipment-status').textContent = 'Ошибка чтения отгрузок. ' + message;
+}
+window.addEventListener('pfc:shipment-error', ({detail}) => showShipmentError(detail));
 window.addEventListener('pfc:shipment-history', ({detail}) => showSavedShipments(detail));
 function refreshTransactions() {
   if (transactionsButton.disabled) return;
@@ -1812,7 +1815,7 @@ window.addEventListener('message', event => {
   }
   acceptLocationCatalog(data.locations);
   window.dispatchEvent(new CustomEvent('pfc:changes', {detail: data.changes}));
-  if (data.shipmentsError) transactionsStatus.textContent = 'Отгрузки недоступны. ' + data.shipmentsError;
+  if (data.shipmentsError) showShipmentError(data.shipmentsError);
   else showSavedShipments(data.history || {});
   if ('scanStatus' in data || data.scanStatusError) {
     window.dispatchEvent(new CustomEvent('pfc:shared-scan', {detail: {scanStatus: data.scanStatus, error: data.scanStatusError}}));
