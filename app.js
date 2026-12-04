@@ -203,7 +203,7 @@ function renderStock() {
       String(row[5]).trim() === term));
   const count = found.reduce((total, row) => total + (Number(row[4]) || 0), 0);
   const locations = new Set(found.map(row => row[0])).size;
-  $('count').textContent = 'МХ: ' + locations + ' · Строк: ' + found.length + ' · Всего: ' + count + ' шт.';
+  $('count').textContent = 'МХ: ' + locations + ' · Строк: ' + found.length + ' · Всего: ' + count + ' шт. · Объём: ' + volumeText(volumeOf(found.filter(row => row[1] === 'С товаром')));
   const pageCount = Math.max(1, Math.ceil(found.length / stockPageSize));
   stockPage = Math.min(stockPage, pageCount - 1);
   $('stock-empty').hidden = found.length > 0;
@@ -251,6 +251,9 @@ function renderStock() {
       pill.textContent = field;
       cell.append(pill);
     });
+    const volumeCell = tr.insertCell();
+    volumeCell.dataset.mobileLabel = 'Объём';
+    volumeCell.textContent = row[1] === 'С товаром' ? volumeText(volumeOf([row])) : '—';
     body.append(tr);
   }
   document.querySelector('#stock tbody').replaceChildren(body);
@@ -380,7 +383,7 @@ function startWarehouse(retry) {
   const zone = scanZone.value;
   showScanError('');
   if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
-    $('progress').textContent = 'Установите расширение ПФЦ 1.2.8 и обновите страницу.';
+    $('progress').textContent = 'Установите расширение ПФЦ 1.2.9 и обновите страницу.';
     return;
   }
   if (!address.validity.valid) {
@@ -496,8 +499,32 @@ function renderServerPresence() {
   line.dataset.state = state;
 }
 setInterval(renderServerPresence, 15000);
+let operations = {};
+function renderOperations() {
+  const duration = ms => Math.floor(Math.max(0,ms)/60000)+' мин '+Math.floor(Math.max(0,ms)/1000)%60+' с';
+  for (const [type,id] of [['seller.find','seller-op'],['pfc.transactions','transaction-op']]) {
+    const panel=$(id), op=operations[type];
+    panel.hidden=!op;
+    if (!op) continue;
+    const finished=op.done===op.total;
+    const elapsed=(finished ? op.end : Date.now())-(op.start || op.created);
+    const eta=op.done && op.start ? elapsed/op.done*(op.total-op.done) :
+      op.start && op.estimate ? Math.max(0,op.estimate-elapsed) : null;
+    panel.querySelector('p').textContent=(finished?'Завершено':op.active?'В работе':'В очереди')+
+      ' · '+op.done+' из '+op.total+' · Ошибок: '+op.failed+' · '+
+      (op.start?'Прошло: ':'Ожидание: ')+duration(elapsed)+' · Запись в Google суммарно: '+duration(op.writeMs || 0)+
+      (finished?'':eta==null?' · ETA: оцениваем':' · Осталось ≈ '+duration(eta));
+    const bar=panel.querySelector('progress');
+    bar.max=op.total;
+    if(op.active && op.total===1 && !op.done) bar.removeAttribute('value');
+    else bar.value=op.done;
+  }
+}
+setInterval(renderOperations,1000);
 let lastSharedScan = null;
 window.addEventListener('pfc:shared-scan', ({detail}) => {
+  if (!detail.error) operations=detail.scanStatus?.operations || {};
+  renderOperations();
   const previous = lastSharedScan;
   if (!detail.error) lastSharedScan = detail.scanStatus;
   if (!detail.error && previous && lastSharedScan?.phase === 'done' &&
@@ -738,6 +765,7 @@ $('history-form').addEventListener('submit', event => event.preventDefault());
 for (const field of [historyMode, historyFrom, historyTo]) field.addEventListener('change', renderHistory);
 window.addEventListener('pfc:changes', ({detail: report}) => {
   packageLitres = new Map(report?.packageLitres || []);
+  renderStock();
   renderWarehouseMap();
   const openAddress = $('map-details').dataset.address;
   if ($('map-details').open && openAddress) openMapCell(openAddress);
@@ -976,7 +1004,7 @@ function renderTrend() {
   const format = new Intl.NumberFormat('ru-RU');
   const days = trendSummary ? new Map(trendSummary.map(scan => [scan.day, scan])) : dailyTrendScans(fullTrendScans(scanHistory, locationCatalog));
   const period = Number($('trend-period').value);
-  const lastDay = Math.max(...scanHistory.map(scanDay).filter(Number.isFinite));
+  const lastDay = Math.max(...days.keys(), ...scanHistory.map(scanDay).filter(Number.isFinite));
   const values = new Map([...days].filter(([day]) => day > lastDay - period && day <= lastDay)
     .map(([day, scan]) => [day, scan[metric] ?? stockSnapshotTotals(scan.cells)[metric]]));
   $('trend-status').textContent = scanHistory.length
@@ -1349,7 +1377,7 @@ $('locations-form').onsubmit = event => {
 for (const [id, active] of [['locations-enable', true], ['locations-disable', false]]) {
   $(id).onclick = () => {
     if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
-      $('locations-status').textContent = 'Обновите расширение ПФЦ до 1.2.8.';
+      $('locations-status').textContent = 'Обновите расширение ПФЦ до 1.2.9.';
       return;
     }
     if (!writer.value.trim() || !writer.validity.valid) {
@@ -1383,7 +1411,7 @@ function openSellerDetails(article) {
   $('seller-title').textContent = 'Продавец · ' + article;
   dialog.showModal();
   if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
-    $('seller-status').textContent = 'Обновите расширение ПФЦ до 1.2.8 и перезагрузите страницу.';
+    $('seller-status').textContent = 'Обновите расширение ПФЦ до 1.2.9 и перезагрузите страницу.';
     return;
   }
   $('seller-status').textContent = 'Ищем продавца на Wildberries и сохраняем в Google Таблицу…';
@@ -1425,7 +1453,7 @@ sellerBatchButton.addEventListener('click', async event => {
   errors.hidden = true;
   list.replaceChildren();
   if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
-    status.textContent = 'Обновите расширение ПФЦ до 1.2.8 и перезагрузите страницу.';
+    status.textContent = 'Обновите расширение ПФЦ до 1.2.9 и перезагрузите страницу.';
     return;
   }
   if (!locationCatalog || !writer.value.trim() || !writer.reportValidity()) {
@@ -1453,16 +1481,23 @@ sellerBatchButton.addEventListener('click', async event => {
   $('seller-start-article').value = '';
   sessionStorage.setItem(sellerResumeKey, articles[first]);
   const remaining = articles.slice(first);
+  const codes = Object.create(null);
+  for (const row of rows) {
+    const article = String(row[5]).trim();
+    if (active.has(row[0]) && row[1]==='С товаром' && row[2]) (codes[article] ||= new Set()).add(String(row[2]));
+  }
+  for (const key of Object.keys(codes)) codes[key]=[...codes[key]];
+
   button.disabled = true;
   window.addEventListener('pfc:seller-batch-result', ({detail}) => {
     button.disabled = false;
     if (detail.ok) sessionStorage.removeItem(sellerResumeKey);
-    status.textContent = detail.ok ? 'Передано серверу артикулов: ' + detail.data.queued +
+    status.textContent = detail.ok && !detail.data.queued ? 'Новых артикулов для проверки нет.' : detail.ok ? 'Передано серверу новых артикулов: ' + detail.data.queued +
       '. Ход выполнения — в листе «Команды сервера».' : detail.error;
     updateSellerBatchButton();
   }, {once:true});
   status.textContent = 'Передаём список серверу…';
-  window.dispatchEvent(new CustomEvent('pfc:seller-batch',{detail:{articles:remaining,writer:writerAddress}}));
+  window.dispatchEvent(new CustomEvent('pfc:seller-batch',{detail:{articles:remaining,codes,writer:writerAddress}}));
 });
 
 const transactionsButton = $('transactions-refresh');
@@ -1634,7 +1669,7 @@ function renderShipmentChart({today, history, saved}) {
   let previous;
   let latest;
   for (const [index, day] of days.entries()) {
-    if (index === 0 || index === days.length - 1 || index === Math.floor(days.length / 2)) {
+    if (period === 7 || [0,7,14,21,period-1].includes(index)) {
       const tick = document.createElement('span');
       tick.textContent = day.label;
       tick.style.left = x(index) + '%';
@@ -2139,14 +2174,14 @@ const scheduleDate = new Intl.DateTimeFormat('ru-RU', {
 $('scan-settings').addEventListener('toggle', () => {
   if (!$('scan-settings').open) return;
   if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
-    scheduleStatusField.textContent = 'Для автообхода обновите расширение Chrome до 1.2.8.';
+    scheduleStatusField.textContent = 'Для автообхода обновите расширение Chrome до 1.2.9.';
     return;
   }
   sendWarehouse('pfc:schedule', {writer:writer.value.trim()});
 });
 scheduleSave.onclick = () => {
   if (document.documentElement.dataset.pfcRemoteQueue !== 'ready') {
-    scheduleStatusField.textContent = 'Для автообхода обновите расширение Chrome до 1.2.8.';
+    scheduleStatusField.textContent = 'Для автообхода обновите расширение Chrome до 1.2.9.';
     return;
   }
   scheduleSave.disabled = true;

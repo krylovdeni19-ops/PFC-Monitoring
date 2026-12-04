@@ -9,19 +9,26 @@
   <title>PFC Analitik</title>
   <link rel="stylesheet" href="style.css?v=1.2.1">
   <script src="stock-xlsx.js?v=1.0.6" defer></script>
-  <script src="app.js?v=1.2.8" defer></script>
+  <script src="app.js?v=1.2.9" defer></script>
 <style>
 :is(#server-presence,#status,#read-status,#mobile-reader-status):not(:empty)::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .55em; border-radius: 50%; background: #aebcc7; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status)[data-state="ok"]::before { background: #80df91; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status):is([data-state="warning"],[data-state="loading"])::before { background: #ffd166; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status):is([data-state="late"],[data-state="error"])::before { background: #ff7777; }
+#map-grid .map-cells {grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr))}
+#map-grid .map-cells button {height:auto;min-height:48px;line-height:1.28;padding:5px 3px;white-space:normal;}
+#map-grid .map-cells small {font-size:.77rem;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#dashboard .trend-plot {background-color:#f5f8fa;border-radius:8px}
+#dashboard .trend-point:not(.trend-missing) {background:#206787;border:2px solid white}
+#dashboard .trend-segment {background:#287b95}
+#dashboard .shipment-column {background:#a2cedb}
 </style>
 </head>
 <body>
   <a class="skip-link" href="#main-content">К содержимому</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.8</small></a>
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">П</span> PFC Analitik <small>v1.2.9</small></a>
       <nav class="view-nav" aria-label="Разделы склада">
         <a href="#stock-view" aria-current="page">Остатки</a>
         <a href="#dashboard">Дашборд</a>
@@ -71,6 +78,8 @@
         <p id="shared-scan-detail"></p>
         <progress id="shared-scan-progress" aria-label="Общий прогресс обхода МХ" hidden></progress>
       </section>
+<section class="shared-scan" hidden id="seller-op"><strong>Проверка поставщиков</strong><p></p><progress aria-label="Проверка поставщиков"></progress></section>
+<section class="shared-scan" hidden id="transaction-op"><strong>Проверка транзакций</strong><p></p><progress aria-label="Проверка транзакций"></progress></section>
       <p id="progress" role="status"></p>
       <progress id="run-progress" aria-label="Прогресс проверки МХ" hidden></progress>
       <p id="scan-error" role="alert" hidden></p>
@@ -107,7 +116,7 @@
       </div>
       <p id="stock-empty" class="stock-empty" hidden></p>
       <div id="stock-results" class="table" tabindex="0" role="region" aria-label="Таблица остатков">
-        <table><thead><tr><th>МХ</th><th>Результат</th><th>Баркод</th><th>Название</th><th>Количество</th><th>Артикул WB</th><th>Магазин WB</th><th>Проверено МСК</th></tr></thead><tbody></tbody></table>
+        <table><thead><tr><th>МХ</th><th>Результат</th><th>Баркод</th><th>Название</th><th>Количество</th><th>Артикул WB</th><th>Магазин WB</th><th>Проверено МСК</th><th>Объём</th></tr></thead><tbody></tbody></table>
       </div>
       <div id="stock-pages" class="stock-pages" hidden>
         <button type="button" id="stock-prev" class="secondary">Назад</button>
