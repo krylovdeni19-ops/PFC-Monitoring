@@ -941,10 +941,9 @@ function drawTrend(chart, days, values, format, lastDay, period) {
   const date = day => new Intl.DateTimeFormat('ru-RU', {
     day: '2-digit', month: '2-digit', timeZone: 'UTC'
   }).format(day * 86400000);
-  const minimum = values.size ? Math.min(...values.values()) : 0;
-  const padding = Math.max(1, Math.ceil((Math.max(0, ...values.values()) - minimum) / 5));
-  const low = Math.max(0, minimum - padding);
-  const high = Math.max(0, ...values.values()) + padding;
+  const low = 0;
+  const high = Math.max(1, ...values.values());
+  const recent = [];
   const plot = chart.querySelector('.trend-plot');
   plot.replaceChildren();
   drawDashboardScale(plot, low, high, format);
@@ -961,14 +960,29 @@ function drawTrend(chart, days, values, format, lastDay, period) {
       x: 14 + 83 * (day - firstDay) / (period - 1),
       y: scan ? 10 + 80 * (high - value) / (high - low) : 94
     };
-    if (previous && scan && lastLayout === scan.layout) {
-      const line = document.createElement('span');
-      line.className = 'trend-segment';
-      line.style.clipPath = 'polygon(' + previous.x + '% ' + (previous.y - 0.5) + '%, ' +
-        point.x + '% ' + (point.y - 0.5) + '%, ' +
-        point.x + '% ' + (point.y + 0.5) + '%, ' +
-        previous.x + '% ' + (previous.y + 0.5) + '%)';
-      plot.append(line);
+    if (!scan || lastLayout !== scan.layout) {
+      recent.length = 0;
+      previous = undefined;
+    }
+    if (scan) {
+      const column = document.createElement('span');
+      column.className = 'shipment-column';
+      column.style.left = point.x + '%';
+      column.style.top = point.y + '%';
+      column.style.width = Math.min(7, 62 / period) + '%';
+      column.setAttribute('aria-hidden', 'true');
+      plot.append(column);
+      recent.push(value);
+      if (recent.length > 7) recent.shift();
+      const average = recent.reduce((sum, item) => sum + item, 0) / recent.length;
+      const y = 90 - 80 * average / high;
+      if (previous) {
+        const line = document.createElement('span');
+        line.className = 'trend-segment shipment-average';
+        line.style.clipPath = `polygon(${previous.x}% ${previous.y-.6}%, ${point.x}% ${y-.6}%, ${point.x}% ${y+.6}%, ${previous.x}% ${previous.y+.6}%)`;
+        plot.append(line);
+      }
+      previous = {x:point.x, y};
     }
     const delta = lastValue === undefined || !scan || lastLayout !== scan.layout ? '' :
       ' · К предыдущему обходу: ' + new Intl.NumberFormat('ru-RU', {signDisplay: 'exceptZero'}).format(value - lastValue);
@@ -981,7 +995,7 @@ function drawTrend(chart, days, values, format, lastDay, period) {
     dot.setAttribute('aria-label', detail);
     dot.addEventListener('focus', () => { $('trend-point-value').textContent = detail; });
     plot.append(dot);
-    previous = scan ? point : undefined;
+
     if (scan) {
       lastValue = value;
       lastLayout = scan.layout;
