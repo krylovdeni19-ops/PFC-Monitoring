@@ -9,9 +9,9 @@
   <title>PFC Analitik</title>
   <link rel="stylesheet" href="style.css?v=1.2.1">
   <script src="stock-xlsx.js?v=1.3.2" defer></script>
-  <script src="app.js?v=1.3.3" defer></script>
+  <script src="app.js?v=1.3.4" defer></script>
   <script src="supabase/config.js" defer></script>
-  <script src="supabase-main.js?v=1.3.3" defer></script>
+  <script src="supabase-main.js?v=1.3.4" defer></script>
 <style>
 :is(#server-presence,#status,#read-status,#mobile-reader-status):not(:empty)::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .55em; border-radius: 50%; background: #aebcc7; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status)[data-state="ok"]::before { background: #80df91; }
@@ -80,6 +80,7 @@
           <p id="status" role="status">Подключитесь рабочим Google-аккаунтом.</p>
         </div>
         <div class="actions">
+          <button type="button" id="supabase-scan" hidden disabled>Запустить обход</button>
           <button type="button" id="scan">Обновить МХ <span aria-hidden="true">↻</span></button>
           <button type="button" id="seller-all" class="secondary" title="Поиск поставщиков по товарам в загруженных остатках">Проверить поставщиков по занятым МХ</button>
           <button type="button" class="secondary" id="transactions-refresh">Прочитать транзакции</button>
@@ -122,11 +123,13 @@
           <button type="submit">Войти и загрузить остатки</button>
         </div>
       </form>
+      <button type="button" class="secondary" id="supabase-source-switch"></button>
       <p id="supabase-main-status" role="status"></p>
+      <p id="supabase-scan-message" role="status"></p>
+      <progress id="supabase-scan-progress" aria-label="Прогресс обхода МХ" hidden></progress>
       <div id="supabase-main-actions" class="actions" hidden>
         <button type="button" class="secondary" id="supabase-main-refresh">Обновить из Supabase</button>
-        <button type="button" class="secondary" id="supabase-main-restore">Вернуться к Google Таблице</button>
-        <a href="./supabase/">Запуск и статус обхода</a>
+        <button type="button" class="secondary" id="supabase-main-logout">Выйти из Supabase</button>
       </div>
     </details>
     <section id="stock" class="panel inventory" hidden>
