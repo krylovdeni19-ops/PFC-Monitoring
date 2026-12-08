@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PFC Analitik · Остатки Supabase</title>
 <link rel="stylesheet" href="./style.css">
-<script src="./stock-xlsx.js" defer></script><script src="./config.js" defer></script><script src="./app.js" defer></script>
+<script src="./stock-xlsx.js" defer></script><script src="./config.js" defer></script><script src="./app.js?v=manual1" defer></script>
 </head>
 <body><main>
 <header><p>ПФЦ АНАЛИТИКА · SUPABASE</p><h1>Остатки склада</h1><p id="status" role="status">Загружаем последний полный обход…</p></header>
-<form id="login"><label>Email <input id="email" type="email" autocomplete="username" required></label><label>Пароль Supabase Auth <input id="password" type="password" autocomplete="current-password" required></label><button>Войти</button></form><button id="logout" type="button" hidden>Выйти</button><p id="run-status" role="status"></p><dl id="totals"></dl>
+<form id="login"><label>Email <input id="email" type="email" autocomplete="username" required></label><label>Пароль Supabase Auth <input id="password" type="password" autocomplete="current-password" required></label><button>Войти</button></form><button id="logout" type="button" hidden>Выйти</button><button id="manual-scan" type="button" hidden>Запустить обход</button><p id="manual-status" role="status"></p><progress id="manual-progress" hidden></progress><p id="run-status" role="status"></p><dl id="totals"></dl>
 <section aria-labelledby="map-title">
 <h2 id="map-title">Карта МХ</h2>
 <div class="controls">
