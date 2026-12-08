@@ -9,7 +9,9 @@
   <title>PFC Analitik</title>
   <link rel="stylesheet" href="style.css?v=1.2.1">
   <script src="stock-xlsx.js?v=1.3.2" defer></script>
-  <script src="app.js?v=1.3.2" defer></script>
+  <script src="app.js?v=1.3.3" defer></script>
+  <script src="supabase/config.js" defer></script>
+  <script src="supabase-main.js?v=1.3.3" defer></script>
 <style>
 :is(#server-presence,#status,#read-status,#mobile-reader-status):not(:empty)::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .55em; border-radius: 50%; background: #aebcc7; }
 :is(#server-presence,#status,#read-status,#mobile-reader-status)[data-state="ok"]::before { background: #80df91; }
@@ -111,6 +113,22 @@
       <p id="transactions-status" class="overview-status" role="status"></p>
     </section>
 
+    <details class="panel settings" id="supabase-main">
+      <summary>Остатки и карта из Supabase</summary>
+      <form id="supabase-main-login">
+        <div class="form-row">
+          <label>Email <input id="supabase-main-email" type="email" autocomplete="username" required></label>
+          <label>Пароль <input id="supabase-main-password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Войти и загрузить остатки</button>
+        </div>
+      </form>
+      <p id="supabase-main-status" role="status"></p>
+      <div id="supabase-main-actions" class="actions" hidden>
+        <button type="button" class="secondary" id="supabase-main-refresh">Обновить из Supabase</button>
+        <button type="button" class="secondary" id="supabase-main-restore">Вернуться к Google Таблице</button>
+        <a href="./supabase/">Запуск и статус обхода</a>
+      </div>
+    </details>
     <section id="stock" class="panel inventory" hidden>
       <div class="inventory-header">
         <div><h2>Остатки по МХ</h2><p id="count" role="status"></p></div>

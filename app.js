@@ -3,6 +3,7 @@ const address = $('reader');
 const status = $('status');
 const search = $('search');
 let rows = [];
+let stockSource = 'google';
 let stockPage = 0;
 const stockPageSize = 60;
 
@@ -274,7 +275,8 @@ for (const [id, step] of [['stock-prev', -1], ['stock-next', 1]]) {
   };
 }
 window.addEventListener('pfc:status', event => showReadStatus(event.detail));
-function acceptStock(data) {
+function acceptStock(data, source = 'google') {
+  if (source !== stockSource) return true;
   if (!Array.isArray(data) || !data.every(row => Array.isArray(row) && row.length === 8 &&
       row.every(field => typeof field === 'string' || typeof field === 'number'))) {
     return false;
@@ -568,6 +570,7 @@ window.addEventListener('load', pollSharedScan, {once: true});
 document.addEventListener('visibilitychange', () => { pollWarehouse(); pollSharedScan(); });
 
 function autoLoad() {
+  if (stockSource !== 'google') return;
   if (!address.value || document.documentElement.dataset.pfcExtension !== 'ready') return;
   showReadStatus('Загружаем последний сохранённый отчёт…', 'loading');
   sendWarehouse('pfc:connect', {url: address.value, background: true});
@@ -1354,13 +1357,15 @@ function renderLocationCatalog() {
     return row;
   }));
 }
-function acceptLocationCatalog(data) {
+function acceptLocationCatalog(data, source = 'google') {
+  if (source !== stockSource) return;
   if (!Array.isArray(data)) return;
   locationCatalog = data;
   renderLocationCatalog();
   renderWarehouseMap();
 }
 window.addEventListener('pfc:locations', ({detail}) => {
+  if (stockSource !== 'google') return;
   if (detail.error) {
     locationCatalog = null;
     renderDashboardZones();
