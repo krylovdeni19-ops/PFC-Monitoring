@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PFC Analitik · Остатки Supabase</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./stock-xlsx.js" defer></script><script src="./config.js" defer></script><script src="./app.js" defer></script>
+</head>
+<body><main>
+<header><p>ПФЦ АНАЛИТИКА · SUPABASE</p><h1>Остатки склада</h1><p id="status" role="status">Загружаем последний полный обход…</p></header>
+<form id="login"><label>Email <input id="email" type="email" autocomplete="username" required></label><label>Пароль Supabase Auth <input id="password" type="password" autocomplete="current-password" required></label><button>Войти</button></form><button id="logout" type="button" hidden>Выйти</button><p id="run-status" role="status"></p><dl id="totals"></dl>
+<section aria-labelledby="map-title">
+<h2 id="map-title">Карта МХ</h2>
+<div class="controls">
+<label>Поиск по МХ, БК, НМ или товару<input id="search" type="search" autocomplete="off"></label>
+<label>Зона<select id="zone"><option value="">Весь склад</option><option value="pallet">Паллеты</option><option value="rack">Стеллажи</option></select></label>
+<button id="reload" type="button">Обновить</button>
+<button id="download" type="button" disabled>Excel по фильтру</button>
+</div>
+<p id="matches" role="status"></p><div id="map"></div>
+</section>
+</main>
+<dialog id="detail"><form method="dialog"><button>Закрыть</button></form>
+<h2 id="cell-title"></h2><p id="cell-summary"></p>
+<div class="table"><table><thead><tr><th>Товар</th><th>БК</th><th>НМ</th><th>Штук</th></tr></thead><tbody id="items"></tbody></table></div>
+</dialog>
+</body></html>
